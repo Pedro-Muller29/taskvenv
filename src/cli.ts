@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { initCommand } from "./commands/init.js";
+import { listCommand } from "./commands/list.js";
 import { runCommand } from "./commands/run.js";
+import { showCommand } from "./commands/show.js";
 
 const program = new Command();
 
@@ -16,6 +18,21 @@ program
   .argument("<name>")
   .action((name: string) => {
     initCommand(name);
+  });
+
+program
+  .command("list")
+  .description("List all envs under ~/.claude-venv/envs/")
+  .action(() => {
+    listCommand();
+  });
+
+program
+  .command("show")
+  .description("Print manifest and resolved skills/plugins/mcps for <name>")
+  .argument("<name>")
+  .action((name: string) => {
+    showCommand(name);
   });
 
 program
