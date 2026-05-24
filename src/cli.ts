@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { deleteCommand } from "./commands/delete.js";
+import { editCommand } from "./commands/edit.js";
 import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
 import { runCommand } from "./commands/run.js";
@@ -28,6 +29,14 @@ program
   .description("List all envs under ~/.claude-venv/envs/")
   .action(() => {
     listCommand();
+  });
+
+program
+  .command("edit")
+  .description("Reopen the interactive wizard to modify an existing env")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await editCommand(name);
   });
 
 program

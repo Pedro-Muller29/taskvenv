@@ -15,6 +15,8 @@ export interface WizardStep {
     | ((selections: Record<string, string[]>) => MultiOption[]);
   initial: string[];
   emptyHint: string;
+  /** Items that are currently active in the saved state — gets a persistent badge. */
+  active?: string[];
 }
 
 export interface WizardResult {
@@ -49,10 +51,21 @@ class WizardPrompt extends Prompt<WizardResult> {
 
   private currentOptions(): MultiOption[] {
     const step = this.steps[this.stepIdx]!;
-    if (typeof step.options === "function") {
-      return step.options(this.snapshot().selections);
-    }
-    return step.options;
+    const base =
+      typeof step.options === "function"
+        ? step.options(this.snapshot().selections)
+        : step.options;
+    const active = step.active;
+    if (!active || active.length === 0) return base;
+    const known = new Set(base.map((o) => o.value));
+    const missing = active
+      .filter((id) => !known.has(id))
+      .map((id) => ({ value: id, label: id, hint: "missing globally" }));
+    return [...base, ...missing];
+  }
+
+  private isActive(stepIdx: number, value: string): boolean {
+    return this.steps[stepIdx]!.active?.includes(value) ?? false;
   }
 
   private handleAction(action?: string): void {
@@ -105,10 +118,12 @@ class WizardPrompt extends Prompt<WizardResult> {
         const opt = opts[i]!;
         const isCursor = i === cursor;
         const isSelected = selected.has(opt.value);
+        const isActive = this.isActive(this.stepIdx, opt.value);
         const box = isSelected ? c.green("◼") : c.dim("◻");
         const label = isCursor ? c.cyan(opt.label) : opt.label;
-        const hint = opt.hint ? c.dim(`  (${opt.hint})`) : "";
-        lines.push(`${BAR}  ${box} ${label}${hint}`);
+        const badge = isActive ? `  ${c.magenta("●")} ${c.dim("active")}` : "";
+        const hint = opt.hint ? `  ${c.dim(`(${opt.hint})`)}` : "";
+        lines.push(`${BAR}  ${box} ${label}${badge}${hint}`);
       }
     }
 

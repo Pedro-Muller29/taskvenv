@@ -1,6 +1,8 @@
 export interface ManifestInput {
   name: string;
   description: string;
+  inheritBundled: boolean;
+  inheritSettings: boolean;
   plugins: string[];
   skills: string[];
   mcps: string[];
@@ -11,8 +13,8 @@ export function renderManifest(input: ManifestInput): string {
   lines.push(`name: ${input.name}`);
   lines.push(`description: ${JSON.stringify(input.description)}`);
   lines.push("");
-  lines.push("inherit-bundled: true");
-  lines.push("inherit-settings: true");
+  lines.push(`inherit-bundled: ${input.inheritBundled}`);
+  lines.push(`inherit-settings: ${input.inheritSettings}`);
   lines.push("");
   lines.push(renderList("plugins", input.plugins));
   lines.push(renderList("skills", input.skills));
