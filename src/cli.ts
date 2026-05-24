@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Command } from "commander";
+import { deleteCommand } from "./commands/delete.js";
 import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
 import { runCommand } from "./commands/run.js";
@@ -33,6 +34,15 @@ program
   .argument("<name>")
   .action((name: string) => {
     showCommand(name);
+  });
+
+program
+  .command("delete")
+  .description("Remove env directory at ~/.claude-venv/envs/<name>")
+  .argument("<name>")
+  .option("-y, --yes", "skip the confirmation prompt", false)
+  .action(async (name: string, options: { yes: boolean }) => {
+    await deleteCommand(name, { yes: options.yes });
   });
 
 program
