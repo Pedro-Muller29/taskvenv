@@ -1,0 +1,29 @@
+{
+  "name": "claude-venv",
+  "version": "0.1.0",
+  "description": "Composable, scoped task-mode environments for Claude Code (CLI + VS Code + JetBrains)",
+  "type": "module",
+  "bin": {
+    "claude-venv": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "start": "node dist/cli.js",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.6.0"
+  }
+}
