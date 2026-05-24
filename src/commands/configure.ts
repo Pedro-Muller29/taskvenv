@@ -46,10 +46,15 @@ export async function configureInteractive(
       hint: m.source === "plugin" ? `via ${m.pluginId}` : "user",
     }));
 
+  const settingsActive = input.active
+    ? flagsToList(input.inheritBundled, input.inheritSettings)
+    : undefined;
+
   let prev = {
     plugins: input.plugins,
     skills: input.skills,
     mcps: input.mcps,
+    settings: flagsToList(input.inheritBundled, input.inheritSettings),
   };
   while (true) {
     const steps: WizardStep[] = [
@@ -77,16 +82,25 @@ export async function configureInteractive(
         active: input.active?.mcps,
         emptyHint: "no MCP servers in ~/.claude.json or enabled plugins",
       },
+      {
+        key: "settings",
+        label: "Inheritance settings",
+        options: SETTINGS_OPTIONS,
+        initial: prev.settings,
+        active: settingsActive,
+        emptyHint: "(no settings available)",
+      },
     ];
 
     const result = await runWizard(steps);
     if (!result) abort();
 
+    const settingsPicked = new Set(result.selections.settings ?? []);
     const state: ManifestInput = {
       name: input.name,
       description: typeof description === "string" ? description.trim() : "",
-      inheritBundled: input.inheritBundled,
-      inheritSettings: input.inheritSettings,
+      inheritBundled: settingsPicked.has("inherit-bundled"),
+      inheritSettings: settingsPicked.has("inherit-settings"),
       plugins: result.selections.plugins ?? [],
       skills: result.selections.skills ?? [],
       mcps: filterMcpsByPlugins(
@@ -100,9 +114,34 @@ export async function configureInteractive(
     abortIfCancelled(ok);
     if (ok) return state;
 
-    prev = { plugins: state.plugins, skills: state.skills, mcps: state.mcps };
+    prev = {
+      plugins: state.plugins,
+      skills: state.skills,
+      mcps: state.mcps,
+      settings: flagsToList(state.inheritBundled, state.inheritSettings),
+    };
     writeOut(c.dim("  reopening wizard…"));
   }
+}
+
+const SETTINGS_OPTIONS = [
+  {
+    value: "inherit-bundled",
+    label: "inherit-bundled",
+    hint: "keep bundled Claude Code skills (/run, /verify, etc.)",
+  },
+  {
+    value: "inherit-settings",
+    label: "inherit-settings",
+    hint: "merge ~/.claude/settings.json (theme, keybindings, permissions)",
+  },
+];
+
+function flagsToList(inheritBundled: boolean, inheritSettings: boolean): string[] {
+  const out: string[] = [];
+  if (inheritBundled) out.push("inherit-bundled");
+  if (inheritSettings) out.push("inherit-settings");
+  return out;
 }
 
 function printSummary(state: ManifestInput): void {
@@ -110,11 +149,17 @@ function printSummary(state: ManifestInput): void {
   writeOut("");
   writeOut(`${c.cyan("◆")}  ${c.bold("Summary")}  ${c.dim(state.name)}`);
   writeOut(bar);
-  writeOut(`${bar}  ${c.bold("description")}  ${state.description || c.dim("(empty)")}`);
+  writeOut(`${bar}  ${c.bold("description")}       ${state.description || c.dim("(empty)")}`);
+  writeOut(`${bar}  ${c.bold("inherit-bundled")}   ${flagText(state.inheritBundled)}`);
+  writeOut(`${bar}  ${c.bold("inherit-settings")}  ${flagText(state.inheritSettings)}`);
   printSection(bar, "plugins", state.plugins);
   printSection(bar, "skills", state.skills);
   printSection(bar, "mcps", state.mcps);
   writeOut(bar);
+}
+
+function flagText(value: boolean): string {
+  return value ? c.green("yes") : c.dim("no");
 }
 
 function printSection(bar: string, label: string, items: string[]): void {
