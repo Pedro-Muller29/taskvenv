@@ -5,6 +5,7 @@ import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
 import { runCommand } from "./commands/run.js";
 import { showCommand } from "./commands/show.js";
+import { writeErr } from "./ui.js";
 
 const program = new Command();
 
@@ -65,6 +66,6 @@ try {
   await program.parseAsync(process.argv);
 } catch (err) {
   const message = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`claude-venv: ${message}\n`);
+  writeErr(message);
   process.exit(1);
 }

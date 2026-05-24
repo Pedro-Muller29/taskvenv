@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { envManifest, envOverlayDir } from "../paths.js";
 import { loadManifest } from "../manifest.js";
 import { buildOverlay } from "../overlay.js";
+import { c, writeErr, writeOut } from "../ui.js";
 
 export interface RunOptions {
   dryRun?: boolean;
@@ -38,11 +39,11 @@ export async function runCommand(
   };
 
   if (options.dryRun) {
-    process.stdout.write(`Would exec: claude ${args.join(" ")}\n`);
-    process.stdout.write(`  CLAUDE_CONFIG_DIR=${env.CLAUDE_CONFIG_DIR}\n`);
-    process.stdout.write(`  skills:  ${built.skills.map((s) => s.id).join(", ") || "(none)"}\n`);
-    process.stdout.write(`  plugins: ${built.plugins.map((p) => p.id).join(", ") || "(none)"}\n`);
-    process.stdout.write(`  mcps:    ${built.mcps.map((m) => m.name).join(", ") || "(none)"}\n`);
+    writeOut(`${c.bold("would exec:")} ${c.cyan(`claude ${args.join(" ")}`)}`);
+    writeOut(`  ${c.dim("CLAUDE_CONFIG_DIR=")}${env.CLAUDE_CONFIG_DIR}`);
+    writeOut(`  ${c.dim("skills: ")} ${built.skills.map((s) => s.id).join(", ") || c.dim("(none)")}`);
+    writeOut(`  ${c.dim("plugins:")} ${built.plugins.map((p) => p.id).join(", ") || c.dim("(none)")}`);
+    writeOut(`  ${c.dim("mcps:   ")} ${built.mcps.map((m) => m.name).join(", ") || c.dim("(none)")}`);
     return 0;
   }
 
@@ -59,7 +60,7 @@ export async function runCommand(
       resolve(code ?? 0);
     });
     child.on("error", (err) => {
-      process.stderr.write(`Failed to spawn claude: ${err.message}\n`);
+      writeErr(`failed to spawn claude: ${err.message}`);
       resolve(127);
     });
   });

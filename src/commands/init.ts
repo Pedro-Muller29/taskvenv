@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { envDir, envManifest } from "../paths.js";
+import { c, sym, writeOut } from "../ui.js";
 
 export function initCommand(name: string): void {
   if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
@@ -18,9 +19,9 @@ export function initCommand(name: string): void {
   mkdirSync(dir, { recursive: true });
   writeFileSync(manifestPath, manifestTemplate(name));
 
-  process.stdout.write(`Created env "${name}" at ${manifestPath}\n`);
-  process.stdout.write(
-    `Edit the manifest, then run: claude-venv run ${name}\n`,
+  writeOut(`${sym.ok} Created env ${c.bold(name)} ${c.dim(`(${manifestPath})`)}`);
+  writeOut(
+    `  ${c.dim("edit the manifest, then run:")} ${c.cyan(`claude-venv run ${name}`)}`,
   );
 }
 

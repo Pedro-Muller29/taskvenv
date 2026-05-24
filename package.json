@@ -19,7 +19,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@clack/prompts": "^1.4.0",
     "commander": "^12.1.0",
+    "picocolors": "^1.1.1",
     "yaml": "^2.6.0"
   },
   "devDependencies": {

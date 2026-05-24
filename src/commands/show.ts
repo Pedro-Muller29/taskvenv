@@ -8,6 +8,7 @@ import {
   resolveSkills,
 } from "../resolve-safe.js";
 import type { ResolvedMcp, ResolvedPlugin, ResolvedSkill } from "../resolver.js";
+import { c, sym, writeErr, writeOut } from "../ui.js";
 
 export function showCommand(name: string): void {
   const path = envManifest(name);
@@ -33,58 +34,68 @@ export function showCommand(name: string): void {
 
   const broken = countBroken(plugins, skills, mcps);
   if (broken > 0) {
-    process.stderr.write(
-      `\n${broken} unresolved reference(s). 'claude-venv run ${name}' will abort.\n`,
+    writeOut("");
+    writeErr(
+      `${broken} unresolved reference(s). ${c.cyan(`claude-venv run ${name}`)} will abort.`,
     );
     process.exit(1);
   }
 }
 
 function printHeader(manifest: Manifest, path: string): void {
-  process.stdout.write(`env: ${manifest.name}\n`);
+  writeOut(`${c.dim("env:        ")}${c.bold(manifest.name)}`);
   if (manifest.description) {
-    process.stdout.write(`description: ${manifest.description}\n`);
+    writeOut(`${c.dim("description:")} ${manifest.description}`);
   }
-  process.stdout.write(`manifest: ${path}\n`);
+  writeOut(`${c.dim("manifest:   ")} ${path}`);
 }
 
 function printSettings(manifest: Manifest): void {
-  process.stdout.write(`\nsettings:\n`);
-  process.stdout.write(`  inherit-bundled:  ${manifest.inheritBundled}\n`);
-  process.stdout.write(`  inherit-settings: ${manifest.inheritSettings}\n`);
+  writeOut(`\n${c.bold("settings")}`);
+  writeOut(`  ${c.dim("inherit-bundled: ")} ${flag(manifest.inheritBundled)}`);
+  writeOut(`  ${c.dim("inherit-settings:")} ${flag(manifest.inheritSettings)}`);
+}
+
+function flag(value: boolean): string {
+  return value ? c.green("true") : c.yellow("false");
 }
 
 function printPlugins(plugins: Resolution<ResolvedPlugin>[]): void {
-  process.stdout.write(`\nplugins (${plugins.length}):\n`);
+  writeOut(`\n${c.bold("plugins")} ${c.dim(`(${plugins.length})`)}`);
   for (const r of plugins) {
     if (r.ok) {
-      process.stdout.write(`  ✓ ${r.id} → ${r.value.id}\n`);
-      process.stdout.write(`      ${r.value.installPath}\n`);
+      writeOut(`  ${sym.ok} ${c.bold(r.id)} ${sym.arrow} ${r.value.id}`);
+      writeOut(`      ${c.dim(r.value.installPath)}`);
     } else {
-      process.stdout.write(`  ✗ ${r.id}\n      ${r.error}\n`);
+      writeOut(`  ${sym.err} ${c.red(r.id)}`);
+      writeOut(`      ${c.dim(r.error)}`);
     }
   }
 }
 
 function printSkills(skills: Resolution<ResolvedSkill>[]): void {
-  process.stdout.write(`\nskills (${skills.length}):\n`);
+  writeOut(`\n${c.bold("skills")} ${c.dim(`(${skills.length})`)}`);
   for (const r of skills) {
     if (r.ok) {
-      process.stdout.write(`  ✓ ${r.id} → ${r.value.path}\n`);
+      writeOut(`  ${sym.ok} ${c.bold(r.id)} ${sym.arrow} ${c.dim(r.value.path)}`);
     } else {
-      process.stdout.write(`  ✗ ${r.id}\n      ${r.error}\n`);
+      writeOut(`  ${sym.err} ${c.red(r.id)}`);
+      writeOut(`      ${c.dim(r.error)}`);
     }
   }
 }
 
 function printMcps(mcps: Resolution<ResolvedMcp>[]): void {
-  process.stdout.write(`\nmcps (${mcps.length}):\n`);
+  writeOut(`\n${c.bold("mcps")} ${c.dim(`(${mcps.length})`)}`);
   for (const r of mcps) {
     if (r.ok) {
       const summary = mcpSummary(r.value);
-      process.stdout.write(`  ✓ ${r.id} (${r.value.source}) → ${summary}\n`);
+      writeOut(
+        `  ${sym.ok} ${c.bold(r.id)} ${c.dim(`(${r.value.source})`)} ${sym.arrow} ${summary}`,
+      );
     } else {
-      process.stdout.write(`  ✗ ${r.id}\n      ${r.error}\n`);
+      writeOut(`  ${sym.err} ${c.red(r.id)}`);
+      writeOut(`      ${c.dim(r.error)}`);
     }
   }
 }
@@ -96,7 +107,7 @@ function mcpSummary(mcp: ResolvedMcp): string {
     const args = Array.isArray(cfg.args) ? cfg.args.join(" ") : "";
     return `${cfg.command} ${args}`.trim();
   }
-  return "(unknown shape)";
+  return c.dim("(unknown shape)");
 }
 
 function countBroken(...groups: Resolution<unknown>[][]): number {
