@@ -1,8 +1,25 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { confirm, text, isCancel, cancel } from "@clack/prompts";
 import { envDir, envManifest } from "../paths.js";
+import {
+  listAvailableSkills,
+  listAvailableMcps,
+  listInstalledPlugins,
+  resolvePlugin,
+} from "../resolver.js";
 import { c, sym, writeOut } from "../ui.js";
+import {
+  type ManifestInput,
+  bareTemplate,
+  renderManifest,
+} from "./init-manifest.js";
+import { type WizardStep, runWizard } from "./init-wizard.js";
 
-export function initCommand(name: string): void {
+export interface InitOptions {
+  bare: boolean;
+}
+
+export async function initCommand(name: string, options: InitOptions): Promise<void> {
   if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
     throw new Error(
       `Invalid env name "${name}". Use letters, numbers, ".", "_", or "-".`,
@@ -16,8 +33,13 @@ export function initCommand(name: string): void {
     throw new Error(`Env "${name}" already exists at ${manifestPath}`);
   }
 
+  const interactive = !options.bare && process.stdin.isTTY;
+  const content = interactive
+    ? await buildInteractive(name)
+    : bareTemplate(name);
+
   mkdirSync(dir, { recursive: true });
-  writeFileSync(manifestPath, manifestTemplate(name));
+  writeFileSync(manifestPath, content);
 
   writeOut(`${sym.ok} Created env ${c.bold(name)} ${c.dim(`(${manifestPath})`)}`);
   writeOut(
@@ -25,27 +47,114 @@ export function initCommand(name: string): void {
   );
 }
 
-function manifestTemplate(name: string): string {
-  return `name: ${name}
-description: ""
+async function buildInteractive(name: string): Promise<string> {
+  const description = await text({
+    message: "Description (optional):",
+    placeholder: "",
+    defaultValue: "",
+  });
+  abortIfCancelled(description);
 
-# When true (default), bundled Claude Code skills like /run, /verify remain available.
-# Set to false to pass --bare and strip them entirely.
-inherit-bundled: true
+  const pluginOptions = listInstalledPlugins().map((p) => ({
+    value: p.id,
+    label: p.id,
+  }));
+  const skillOptions = listAvailableSkills().map((id) => ({ value: id, label: id }));
+  const mcpOptionsFor = (sel: Record<string, string[]>) =>
+    listAvailableMcps((sel.plugins ?? []).map(resolvePlugin)).map((m) => ({
+      value: m.name,
+      label: m.name,
+      hint: m.source === "plugin" ? `via ${m.pluginId}` : "user",
+    }));
 
-# When true (default), merges your ~/.claude/settings.json into the overlay (theme,
-# keybindings, permissions). enabledPlugins is always overridden by "plugins:" below.
-inherit-settings: true
+  let prev = { plugins: [] as string[], skills: [] as string[], mcps: [] as string[] };
+  while (true) {
+    const steps: WizardStep[] = [
+      {
+        key: "plugins",
+        label: "Plugins to enable",
+        options: pluginOptions,
+        initial: prev.plugins,
+        emptyHint: "no plugins installed globally",
+      },
+      {
+        key: "skills",
+        label: "Standalone skills to include",
+        options: skillOptions,
+        initial: prev.skills,
+        emptyHint: "no standalone skills in ~/.claude/skills/",
+      },
+      {
+        key: "mcps",
+        label: "MCP servers",
+        options: mcpOptionsFor,
+        initial: prev.mcps,
+        emptyHint: "no MCP servers in ~/.claude.json or enabled plugins",
+      },
+    ];
 
-# Plugins are whole-bundle whitelists. Each entry must already be installed globally.
-plugins: []
+    const result = await runWizard(steps);
+    if (!result) abort();
 
-# Standalone skills from ~/.claude/skills/ (by directory name).
-# Plugin-namespaced skills (foo:bar) come automatically when "foo" is in plugins above.
-skills: []
+    const state: ManifestInput = {
+      name,
+      description: typeof description === "string" ? description.trim() : "",
+      plugins: result.selections.plugins ?? [],
+      skills: result.selections.skills ?? [],
+      mcps: filterMcpsByPlugins(
+        result.selections.mcps ?? [],
+        result.selections.plugins ?? [],
+      ),
+    };
 
-# MCP servers. Names resolve against ~/.claude.json mcpServers, then .mcp.json of
-# enabled plugins. --strict-mcp-config is set, so only listed servers are loaded.
-mcps: []
-`;
+    printSummary(state);
+    const ok = await confirm({
+      message: "Create env with these settings?",
+      initialValue: true,
+    });
+    abortIfCancelled(ok);
+    if (ok) return renderManifest(state);
+
+    prev = { plugins: state.plugins, skills: state.skills, mcps: state.mcps };
+    writeOut(c.dim("  reopening wizard…"));
+  }
 }
+
+function printSummary(state: ManifestInput): void {
+  const bar = c.dim("│");
+  writeOut("");
+  writeOut(`${c.cyan("◆")}  ${c.bold("Summary")}  ${c.dim(state.name)}`);
+  writeOut(bar);
+  writeOut(`${bar}  ${c.bold("description")}  ${state.description || c.dim("(empty)")}`);
+  printSection(bar, "plugins", state.plugins);
+  printSection(bar, "skills", state.skills);
+  printSection(bar, "mcps", state.mcps);
+  writeOut(bar);
+}
+
+function printSection(bar: string, label: string, items: string[]): void {
+  if (items.length === 0) {
+    writeOut(`${bar}  ${c.bold(label)}      ${c.dim("(none)")}`);
+    return;
+  }
+  writeOut(`${bar}  ${c.bold(label)}  ${c.dim(`(${items.length})`)}`);
+  for (const item of items) {
+    writeOut(`${bar}    ${c.cyan("•")} ${item}`);
+  }
+}
+
+function filterMcpsByPlugins(mcps: string[], pluginIds: string[]): string[] {
+  const resolved = pluginIds.map(resolvePlugin);
+  const available = new Set(listAvailableMcps(resolved).map((m) => m.name));
+  return mcps.filter((m) => available.has(m));
+}
+
+function abortIfCancelled(value: unknown): void {
+  if (isCancel(value)) abort();
+}
+
+function abort(): never {
+  cancel("aborted.");
+  process.exit(0);
+}
+

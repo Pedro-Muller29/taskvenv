@@ -18,8 +18,9 @@ program
   .command("init")
   .description("Scaffold a new env manifest at ~/.claude-venv/envs/<name>/env.yaml")
   .argument("<name>")
-  .action((name: string) => {
-    initCommand(name);
+  .option("--bare", "skip interactive selection and write an empty commented template", false)
+  .action(async (name: string, options: { bare: boolean }) => {
+    await initCommand(name, { bare: options.bare });
   });
 
 program

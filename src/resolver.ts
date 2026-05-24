@@ -129,3 +129,37 @@ export function listAvailableSkills(): string[] {
     return statSync(join(CLAUDE_SKILLS_DIR, entry)).isDirectory();
   });
 }
+
+export function listInstalledPlugins(): ResolvedPlugin[] {
+  const installed = readInstalledPlugins();
+  const result: ResolvedPlugin[] = [];
+  for (const [fullId, installs] of Object.entries(installed)) {
+    const head = installs[0];
+    if (head?.installPath) {
+      result.push({ id: fullId, installPath: head.installPath });
+    }
+  }
+  return result;
+}
+
+export function listAvailableMcps(plugins: ResolvedPlugin[]): {
+  name: string;
+  source: "user" | "plugin";
+  pluginId?: string;
+}[] {
+  const result: { name: string; source: "user" | "plugin"; pluginId?: string }[] = [];
+  const seen = new Set<string>();
+  for (const name of Object.keys(readUserMcpServers())) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    result.push({ name, source: "user" });
+  }
+  for (const plugin of plugins) {
+    for (const name of Object.keys(readPluginMcpServers(plugin.installPath))) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      result.push({ name, source: "plugin", pluginId: plugin.id });
+    }
+  }
+  return result;
+}
