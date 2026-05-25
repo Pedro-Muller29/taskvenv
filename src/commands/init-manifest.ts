@@ -31,8 +31,13 @@ export function bareTemplate(name: string): string {
   return `name: ${name}
 description: ""
 
-# When true (default), bundled Claude Code skills like /run, /verify remain available.
-# Set to false to pass --bare and strip them entirely.
+# All-or-nothing switch passed as --bare when false.
+# When true (default), Claude Code keeps:
+#   - bundled skills (/run, /verify, /init, ...)
+#   - account-level MCP connectors from your claude.ai session
+#     (claude.ai Gmail, Google Drive, ClickUp, etc.)
+# When false, --bare strips BOTH. The Claude CLI offers no per-connector
+# control, so this stays all-or-nothing until upstream changes.
 inherit-bundled: true
 
 # When true (default), merges your ~/.claude/settings.json into the overlay (theme,

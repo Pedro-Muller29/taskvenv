@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { envManifest, envOverlayDir } from "../paths.js";
 import { loadManifest } from "../manifest.js";
 import { buildOverlay } from "../overlay.js";
+import { listAccountConnectorsSync } from "../resolver.js";
 import { c, writeErr, writeOut } from "../ui.js";
 
 export interface RunOptions {
@@ -44,6 +45,14 @@ export async function runCommand(
     writeOut(`  ${c.dim("skills: ")} ${built.skills.map((s) => s.id).join(", ") || c.dim("(none)")}`);
     writeOut(`  ${c.dim("plugins:")} ${built.plugins.map((p) => p.id).join(", ") || c.dim("(none)")}`);
     writeOut(`  ${c.dim("mcps:   ")} ${built.mcps.map((m) => m.name).join(", ") || c.dim("(none)")}`);
+    const connectors = listAccountConnectorsSync();
+    if (connectors.length > 0) {
+      const verb = manifest.inheritBundled
+        ? c.green("included")
+        : c.yellow("stripped (--bare)");
+      const names = connectors.map((conn) => conn.name).join(", ");
+      writeOut(`  ${c.dim("account:")} ${verb} ${c.dim(`— ${names}`)}`);
+    }
     return 0;
   }
 

@@ -7,7 +7,13 @@ import {
   resolvePlugins,
   resolveSkills,
 } from "../resolve-safe.js";
-import type { ResolvedMcp, ResolvedPlugin, ResolvedSkill } from "../resolver.js";
+import {
+  type AccountConnector,
+  type ResolvedMcp,
+  type ResolvedPlugin,
+  type ResolvedSkill,
+  listAccountConnectorsSync,
+} from "../resolver.js";
 import { c, sym, writeErr, writeOut } from "../ui.js";
 
 export function showCommand(name: string): void {
@@ -31,6 +37,7 @@ export function showCommand(name: string): void {
   printPlugins(plugins);
   printSkills(skills);
   printMcps(mcps);
+  printAccountConnectors(listAccountConnectorsSync(), manifest.inheritBundled);
 
   const broken = countBroken(plugins, skills, mcps);
   if (broken > 0) {
@@ -108,6 +115,23 @@ function mcpSummary(mcp: ResolvedMcp): string {
     return `${cfg.command} ${args}`.trim();
   }
   return c.dim("(unknown shape)");
+}
+
+function printAccountConnectors(
+  connectors: AccountConnector[],
+  inheritBundled: boolean,
+): void {
+  if (connectors.length === 0) return;
+  const verb = inheritBundled
+    ? c.green("included")
+    : c.yellow("stripped via --bare");
+  writeOut(
+    `\n${c.bold("account-mcps")} ${c.dim(`(${connectors.length})`)} ${verb}  ${c.dim("claude.ai OAuth — all-or-nothing via inherit-bundled")}`,
+  );
+  for (const conn of connectors) {
+    const status = conn.status ? c.dim(`  (${conn.status})`) : "";
+    writeOut(`  ${sym.ok} ${c.bold(conn.name)}${status}`);
+  }
 }
 
 function countBroken(...groups: Resolution<unknown>[][]): number {

@@ -1,5 +1,9 @@
-import { confirm, text, isCancel, cancel } from "@clack/prompts";
+import { existsSync, readFileSync } from "node:fs";
+import { confirm, spinner, text, isCancel, cancel } from "@clack/prompts";
+import { CLAUDE_USER_SETTINGS } from "../paths.js";
 import {
+  type AccountConnector,
+  listAccountConnectors,
   listAvailableMcps,
   listAvailableSkills,
   listInstalledPlugins,
@@ -46,9 +50,20 @@ export async function configureInteractive(
       hint: m.source === "plugin" ? `via ${m.pluginId}` : "user",
     }));
 
+  const loader = spinner();
+  loader.start("Probing account-level MCPs (claude mcp list)…");
+  const accountConnectors = await listAccountConnectors();
+  loader.stop(
+    accountConnectors.length > 0
+      ? `Detected ${accountConnectors.length} account-level MCP(s)`
+      : "No account-level MCPs detected",
+  );
+  const settingsOptions = buildSettingsOptions(accountConnectors);
   const settingsActive = input.active
     ? flagsToList(input.inheritBundled, input.inheritSettings)
     : undefined;
+
+  printAccountConnectorsHint(accountConnectors);
 
   let prev = {
     plugins: input.plugins,
@@ -85,7 +100,7 @@ export async function configureInteractive(
       {
         key: "settings",
         label: "Inheritance settings",
-        options: SETTINGS_OPTIONS,
+        options: settingsOptions,
         initial: prev.settings,
         active: settingsActive,
         emptyHint: "(no settings available)",
@@ -109,7 +124,7 @@ export async function configureInteractive(
       ),
     };
 
-    printSummary(state);
+    printSummary(state, accountConnectors);
     const ok = await confirm({ message: input.confirmLabel, initialValue: true });
     abortIfCancelled(ok);
     if (ok) return state;
@@ -124,18 +139,98 @@ export async function configureInteractive(
   }
 }
 
-const SETTINGS_OPTIONS = [
-  {
-    value: "inherit-bundled",
-    label: "inherit-bundled",
-    hint: "keep bundled Claude Code skills (/run, /verify, etc.)",
-  },
-  {
-    value: "inherit-settings",
-    label: "inherit-settings",
-    hint: "merge ~/.claude/settings.json (theme, keybindings, permissions)",
-  },
+const BUNDLED_SKILL_EXAMPLES = [
+  "/run",
+  "/verify",
+  "/init",
+  "/review",
+  "/security-review",
+  "/simplify",
+  "/loop",
+  "/schedule",
 ];
+
+function buildSettingsOptions(connectors: AccountConnector[]) {
+  const bundledHint =
+    connectors.length > 0
+      ? `keep bundled skills + ${connectors.length} account MCP(s) — all-or-nothing`
+      : "keep bundled skills + account MCPs — all-or-nothing";
+
+  const bundledDetails: string[] = [];
+  bundledDetails.push(
+    `bundled Claude Code skills (e.g. ${BUNDLED_SKILL_EXAMPLES.join(", ")}, ...)`,
+  );
+  if (connectors.length === 0) {
+    bundledDetails.push("account MCPs from claude.ai OAuth: (none detected)");
+  } else {
+    for (const conn of connectors) {
+      bundledDetails.push(
+        `account MCP: ${conn.name}${conn.status ? ` (${conn.status})` : ""}`,
+      );
+    }
+  }
+
+  const settingsKeys = readUserSettingsKeys();
+  const settingsDetails: string[] = [];
+  if (settingsKeys.length === 0) {
+    settingsDetails.push("(no ~/.claude/settings.json found)");
+  } else {
+    for (const key of settingsKeys) {
+      const note =
+        key === "enabledPlugins"
+          ? " — always overridden by the env's plugins:"
+          : "";
+      settingsDetails.push(`${key}${note}`);
+    }
+  }
+
+  return [
+    {
+      value: "inherit-bundled",
+      label: "inherit-bundled",
+      hint: bundledHint,
+      details: bundledDetails,
+    },
+    {
+      value: "inherit-settings",
+      label: "inherit-settings",
+      hint: "merge ~/.claude/settings.json keys into the overlay",
+      details: settingsDetails,
+    },
+  ];
+}
+
+function readUserSettingsKeys(): string[] {
+  if (!existsSync(CLAUDE_USER_SETTINGS)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(CLAUDE_USER_SETTINGS, "utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return Object.keys(parsed);
+    }
+  } catch {
+    // malformed JSON — skip details
+  }
+  return [];
+}
+
+function printAccountConnectorsHint(connectors: AccountConnector[]): void {
+  if (connectors.length === 0) return;
+  const bar = c.dim("│");
+  writeOut("");
+  writeOut(`${c.cyan("◆")}  ${c.bold("Account-level MCPs detected")} ${c.dim("(claude.ai OAuth)")}`);
+  writeOut(bar);
+  for (const conn of connectors) {
+    writeOut(`${bar}  ${c.cyan("•")} ${conn.name}${conn.status ? c.dim(`  (${conn.status})`) : ""}`);
+  }
+  writeOut(bar);
+  writeOut(
+    `${bar}  ${c.dim("These ride on inherit-bundled — the Claude CLI has no per-connector toggle.")}`,
+  );
+  writeOut(
+    `${bar}  ${c.dim("inherit-bundled: true → all included.   false → all stripped (via --bare).")}`,
+  );
+  writeOut("");
+}
 
 function flagsToList(inheritBundled: boolean, inheritSettings: boolean): string[] {
   const out: string[] = [];
@@ -144,7 +239,7 @@ function flagsToList(inheritBundled: boolean, inheritSettings: boolean): string[
   return out;
 }
 
-function printSummary(state: ManifestInput): void {
+function printSummary(state: ManifestInput, accountConnectors: AccountConnector[]): void {
   const bar = c.dim("│");
   writeOut("");
   writeOut(`${c.cyan("◆")}  ${c.bold("Summary")}  ${c.dim(state.name)}`);
@@ -155,7 +250,23 @@ function printSummary(state: ManifestInput): void {
   printSection(bar, "plugins", state.plugins);
   printSection(bar, "skills", state.skills);
   printSection(bar, "mcps", state.mcps);
+  printAccountSection(bar, accountConnectors, state.inheritBundled);
   writeOut(bar);
+}
+
+function printAccountSection(
+  bar: string,
+  connectors: AccountConnector[],
+  inheritBundled: boolean,
+): void {
+  if (connectors.length === 0) return;
+  const verb = inheritBundled ? c.green("included") : c.yellow("stripped via --bare");
+  writeOut(
+    `${bar}  ${c.bold("account-mcps")}  ${c.dim(`(${connectors.length})`)}  ${verb}`,
+  );
+  for (const conn of connectors) {
+    writeOut(`${bar}    ${c.cyan("•")} ${conn.name}`);
+  }
 }
 
 function flagText(value: boolean): string {

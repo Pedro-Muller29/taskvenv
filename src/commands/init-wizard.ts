@@ -5,6 +5,8 @@ export interface MultiOption {
   value: string;
   label: string;
   hint?: string;
+  /** Items rendered indented below the option when it's under the cursor. */
+  details?: string[];
 }
 
 export interface WizardStep {
@@ -124,6 +126,12 @@ class WizardPrompt extends Prompt<WizardResult> {
         const badge = isActive ? `  ${c.magenta("●")} ${c.dim("active")}` : "";
         const hint = opt.hint ? `  ${c.dim(`(${opt.hint})`)}` : "";
         lines.push(`${BAR}  ${box} ${label}${badge}${hint}`);
+        if (isCursor && opt.details && opt.details.length > 0) {
+          lines.push(`${BAR}      ${c.dim("includes:")}`);
+          for (const item of opt.details) {
+            lines.push(`${BAR}        ${c.dim("•")} ${c.dim(item)}`);
+          }
+        }
       }
     }
 

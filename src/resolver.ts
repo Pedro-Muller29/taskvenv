@@ -1,5 +1,9 @@
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 import {
   CLAUDE_INSTALLED_PLUGINS,
   CLAUDE_PLUGINS_CACHE,
@@ -138,6 +142,61 @@ export function listInstalledPlugins(): ResolvedPlugin[] {
     if (head?.installPath) {
       result.push({ id: fullId, installPath: head.installPath });
     }
+  }
+  return result;
+}
+
+export interface AccountConnector {
+  name: string;
+  url?: string;
+  status?: string;
+}
+
+// Account-level MCPs (claude.ai Gmail, Drive, ClickUp, etc.) come from the
+// user's claude.ai OAuth session, not from any local JSON. They're listed
+// only via `claude mcp list` and toggled all-or-nothing by --bare.
+// `claude mcp list` runs health checks against each server, so this can
+// take several seconds — callers should wrap in a spinner.
+export async function listAccountConnectors(): Promise<AccountConnector[]> {
+  let stdout: string;
+  try {
+    const result = await execFileAsync("claude", ["mcp", "list"], {
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+    stdout = result.stdout;
+  } catch {
+    return [];
+  }
+  return parseAccountConnectors(stdout);
+}
+
+// Sync variant kept for callers (show, run --dry-run) where a spinner
+// would obscure the rest of the output.
+export function listAccountConnectorsSync(): AccountConnector[] {
+  let stdout: string;
+  try {
+    stdout = execFileSync("claude", ["mcp", "list"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 15_000,
+    });
+  } catch {
+    return [];
+  }
+  return parseAccountConnectors(stdout);
+}
+
+function parseAccountConnectors(stdout: string): AccountConnector[] {
+  const result: AccountConnector[] = [];
+  for (const line of stdout.split("\n")) {
+    const match = line.match(/^claude\.ai (.+?):\s+(\S+)(?:\s+-\s+(.+))?$/);
+    if (!match) continue;
+    result.push({
+      name: `claude.ai ${match[1]!.trim()}`,
+      url: match[2],
+      status: match[3]?.trim(),
+    });
   }
   return result;
 }
