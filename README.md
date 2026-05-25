@@ -40,7 +40,21 @@ auth:
   account: work
 ```
 
-Limitations: long-lived tokens are "inference-only" — Remote Control needs `claude auth login`. Account-level MCP connectors (`claude.ai Gmail`, etc.) with this auth path are unverified; if they fail, those connectors won't load. Tokens expire after 1 year — re-run `account add` to rotate.
+### Token handling
+
+- **Storage backend** (chosen by platform at runtime, see `src/keychain/`):
+  - **macOS** → `security` CLI under service `claude-venv-token`, account `<name>`. Built-in, no install. Brief argv exposure on writes (see below).
+  - **Linux** → `secret-tool` (libsecret). Requires `libsecret-tools` (`apt install libsecret-tools` / `dnf install libsecret`) and a Secret Service daemon (GNOME Keyring or KWallet). Writes pipe the secret through stdin — no argv exposure.
+  - **Windows** → not implemented; falls back to a clear error. Use WSL (gets the Linux backend) or follow up with an issue. `cmdkey` can't read secrets back, so a real solution needs PowerShell + CredentialManager or a native wincred binding.
+- **Metadata**: `~/.claude-venv/accounts.json` (mode 600). Holds email, org, validation timestamps. The `env.yaml` only carries the account name.
+- **Runtime delivery**: `run` passes the token to `claude` via an inherited pipe FD (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR=3`), not an env var — so the token does **not** appear in `/proc/<pid>/environ`, `ps auxe`, or hook environments for the lifetime of the session.
+- **Known exposure (macOS only, small)**: `security add-generic-password -w <token>` briefly passes the token as an argv during `account add`. The window is milliseconds, but a same-user concurrent `ps -ef` could catch it. Closing this requires a native Security.framework binding; not done yet. Linux is unaffected (libsecret reads from stdin).
+
+### Limitations
+
+- Long-lived tokens are "inference-only" — Remote Control needs `claude auth login`.
+- Tokens expire after 1 year — re-run `account add` to rotate.
+- Account-level MCP connectors (`claude.ai Gmail`, etc.) and bundled-skill availability under token auth haven't been exhaustively tested; behavior may differ from a normal OAuth session.
 
 ## Interactive wizard
 

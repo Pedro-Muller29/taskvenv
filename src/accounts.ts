@@ -1,8 +1,9 @@
-import { execFile, spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
-import { VENV_ACCOUNTS_FILE, VENV_KEYCHAIN_SERVICE } from "./paths.js";
+import { getKeychain, KeychainError } from "./keychain/index.js";
+import { VENV_ACCOUNTS_FILE } from "./paths.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -41,47 +42,35 @@ function saveAccounts(accounts: Record<string, AccountMeta>): void {
 }
 
 export function getToken(name: string): string {
-  const result = spawnSync(
-    "security",
-    ["find-generic-password", "-s", VENV_KEYCHAIN_SERVICE, "-a", name, "-w"],
-    { encoding: "utf8" },
-  );
-  if (result.status !== 0) {
-    throw new AccountError(
-      `No keychain entry for account "${name}". Run: claude-venv account add ${name}`,
-    );
+  try {
+    return getKeychain().retrieve(name);
+  } catch (err) {
+    if (err instanceof KeychainError) {
+      throw new AccountError(
+        `${err.message} Run: claude-venv account add ${name}`,
+      );
+    }
+    throw err;
   }
-  return result.stdout.trim();
 }
 
 function storeToken(name: string, token: string): void {
-  const result = spawnSync(
-    "security",
-    [
-      "add-generic-password",
-      "-s",
-      VENV_KEYCHAIN_SERVICE,
-      "-a",
-      name,
-      "-w",
-      token,
-      "-U",
-    ],
-    { encoding: "utf8" },
-  );
-  if (result.status !== 0) {
-    throw new AccountError(
-      `Failed to store token in keychain: ${result.stderr || result.stdout}`,
-    );
+  try {
+    getKeychain().store(name, token);
+  } catch (err) {
+    if (err instanceof KeychainError) {
+      throw new AccountError(`Failed to store token: ${err.message}`);
+    }
+    throw err;
   }
 }
 
 function deleteToken(name: string): void {
-  spawnSync(
-    "security",
-    ["delete-generic-password", "-s", VENV_KEYCHAIN_SERVICE, "-a", name],
-    { encoding: "utf8" },
-  );
+  try {
+    getKeychain().delete(name);
+  } catch {
+    // Best-effort: deletion errors shouldn't block account removal.
+  }
 }
 
 export interface ValidatedToken {
@@ -176,10 +165,5 @@ export async function refreshAccount(name: string): Promise<AccountMeta> {
 }
 
 export function hasKeychainEntry(name: string): boolean {
-  const result = spawnSync(
-    "security",
-    ["find-generic-password", "-s", VENV_KEYCHAIN_SERVICE, "-a", name],
-    { stdio: "ignore" },
-  );
-  return result.status === 0;
+  return getKeychain().exists(name);
 }
