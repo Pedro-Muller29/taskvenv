@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { hasKeychainEntry, loadAccounts } from "../accounts.js";
 import { envManifest } from "../paths.js";
 import { loadManifest, type Manifest } from "../manifest.js";
 import {
@@ -33,11 +34,13 @@ export function showCommand(name: string): void {
   );
 
   printHeader(manifest, path);
+  printAuth(manifest);
   printSettings(manifest);
   printPlugins(plugins);
   printSkills(skills);
   printMcps(mcps);
   printAccountConnectors(listAccountConnectorsSync(), manifest.inheritBundled);
+  printSnapshot(manifest.settingsSnapshot);
 
   const broken = countBroken(plugins, skills, mcps);
   if (broken > 0) {
@@ -131,6 +134,44 @@ function printAccountConnectors(
   for (const conn of connectors) {
     const status = conn.status ? c.dim(`  (${conn.status})`) : "";
     writeOut(`  ${sym.ok} ${c.bold(conn.name)}${status}`);
+  }
+}
+
+function printAuth(manifest: Manifest): void {
+  writeOut(`\n${c.bold("auth")}`);
+  if (!manifest.auth) {
+    writeOut(`  ${c.dim("(global claude.ai session — keychain default)")}`);
+    return;
+  }
+  const meta = loadAccounts()[manifest.auth.account];
+  writeOut(`  ${c.dim("account:")} ${c.bold(manifest.auth.account)}`);
+  if (meta) {
+    writeOut(`  ${c.dim("email:  ")} ${meta.email}`);
+    writeOut(`  ${c.dim("org:    ")} ${meta.orgName} ${c.dim(`(${meta.subscriptionType})`)}`);
+    writeOut(`  ${c.dim("last validated:")} ${meta.lastValidatedAt}`);
+  } else {
+    writeOut(`  ${c.yellow("⚠ account not in registry — run: claude-venv account add " + manifest.auth.account)}`);
+  }
+  const hasToken = hasKeychainEntry(manifest.auth.account);
+  writeOut(`  ${c.dim("keychain token:")} ${hasToken ? c.green("present") : c.red("missing")}`);
+}
+
+function printSnapshot(snapshot: Record<string, unknown>): void {
+  const keys = Object.keys(snapshot);
+  if (keys.length === 0) return;
+  writeOut(
+    `\n${c.bold("settings-snapshot")} ${c.dim(`(${keys.length})`)} ${c.dim("frozen from ~/.claude/settings.json")}`,
+  );
+  for (const key of keys) {
+    const value = snapshot[key];
+    let preview: string;
+    try {
+      preview = JSON.stringify(value);
+    } catch {
+      preview = String(value);
+    }
+    if (preview.length > 80) preview = `${preview.slice(0, 77)}...`;
+    writeOut(`  ${sym.ok} ${c.bold(key)}  ${c.dim(preview)}`);
   }
 }
 

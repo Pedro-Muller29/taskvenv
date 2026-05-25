@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { loadAccounts } from "./accounts.js";
 import {
   CLAUDE_USER_CONFIG,
   CLAUDE_USER_SETTINGS,
@@ -42,7 +43,7 @@ export function buildOverlay(manifest: Manifest): BuiltOverlay {
   rmSync(overlayDir, { recursive: true, force: true });
   mkdirSync(overlayDir, { recursive: true });
 
-  linkUserStateFile(overlayDir);
+  writeUserStateFile(manifest, overlayDir);
   writeSkillsOverlay(manifest.name, skills);
   writeSettingsOverlay(manifest, plugins);
   const mcpConfigPath = writeMcpConfig(manifest.name, mcps);
@@ -50,9 +51,31 @@ export function buildOverlay(manifest: Manifest): BuiltOverlay {
   return { overlayDir, mcpConfigPath, skills, plugins, mcps };
 }
 
-function linkUserStateFile(overlayDir: string): void {
+function writeUserStateFile(manifest: Manifest, overlayDir: string): void {
   if (!existsSync(CLAUDE_USER_CONFIG)) return;
-  symlinkSync(CLAUDE_USER_CONFIG, join(overlayDir, ".claude.json"), "file");
+  const target = join(overlayDir, ".claude.json");
+  if (!manifest.auth) {
+    symlinkSync(CLAUDE_USER_CONFIG, target, "file");
+    return;
+  }
+  const account = loadAccounts()[manifest.auth.account];
+  if (!account) {
+    throw new Error(
+      `Manifest references account "${manifest.auth.account}" which is not registered. ` +
+        `Run: claude-venv account add ${manifest.auth.account}`,
+    );
+  }
+  const global = JSON.parse(readFileSync(CLAUDE_USER_CONFIG, "utf8"));
+  global.oauthAccount = {
+    emailAddress: account.email,
+    organizationUuid: account.orgId,
+    organizationName: account.orgName,
+    organizationType: account.subscriptionType
+      ? `claude_${account.subscriptionType}`
+      : undefined,
+  };
+  delete global.userID;
+  writeFileSync(target, JSON.stringify(global, null, 2) + "\n", { mode: 0o600 });
 }
 
 function writeSkillsOverlay(envName: string, skills: ResolvedSkill[]): void {
@@ -70,6 +93,10 @@ function writeSettingsOverlay(
   const base: Record<string, unknown> = manifest.inheritSettings
     ? readJsonIfExists(CLAUDE_USER_SETTINGS) ?? {}
     : {};
+
+  for (const [key, value] of Object.entries(manifest.settingsSnapshot)) {
+    base[key] = value;
+  }
 
   const enabledPlugins: Record<string, boolean> = {};
   for (const plugin of plugins) {

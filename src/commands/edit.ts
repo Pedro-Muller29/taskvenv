@@ -23,10 +23,13 @@ export async function editCommand(name: string): Promise<void> {
     plugins: current.plugins,
     skills: current.skills,
     mcps: current.mcps,
+    settingsSnapshot: current.settingsSnapshot,
+    auth: current.auth,
     active: {
       plugins: current.plugins,
       skills: current.skills,
       mcps: current.mcps,
+      snapshotKeys: Object.keys(current.settingsSnapshot),
     },
     confirmLabel: "Save changes?",
   });

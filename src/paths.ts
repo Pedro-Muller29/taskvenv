@@ -16,6 +16,8 @@ export const CLAUDE_INSTALLED_PLUGINS = join(
 
 export const VENV_HOME = join(HOME, ".claude-venv");
 export const VENV_ENVS_DIR = join(VENV_HOME, "envs");
+export const VENV_ACCOUNTS_FILE = join(VENV_HOME, "accounts.json");
+export const VENV_KEYCHAIN_SERVICE = "claude-venv-token";
 
 export function envDir(name: string): string {
   return join(VENV_ENVS_DIR, name);

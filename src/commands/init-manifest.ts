@@ -1,3 +1,5 @@
+import { stringify as yamlStringify } from "yaml";
+
 export interface ManifestInput {
   name: string;
   description: string;
@@ -6,6 +8,8 @@ export interface ManifestInput {
   plugins: string[];
   skills: string[];
   mcps: string[];
+  settingsSnapshot: Record<string, unknown>;
+  auth?: { account: string };
 }
 
 export function renderManifest(input: ManifestInput): string {
@@ -19,12 +23,26 @@ export function renderManifest(input: ManifestInput): string {
   lines.push(renderList("plugins", input.plugins));
   lines.push(renderList("skills", input.skills));
   lines.push(renderList("mcps", input.mcps));
+  lines.push(renderSnapshot(input.settingsSnapshot));
+  if (input.auth) {
+    lines.push("");
+    lines.push("auth:");
+    lines.push(`  account: ${input.auth.account}`);
+    lines.push("");
+  }
   return lines.join("\n");
 }
 
 function renderList(key: string, items: string[]): string {
   if (items.length === 0) return `${key}: []\n`;
   return `${key}:\n${items.map((i) => `  - ${i}`).join("\n")}\n`;
+}
+
+function renderSnapshot(snapshot: Record<string, unknown>): string {
+  const keys = Object.keys(snapshot);
+  if (keys.length === 0) return "settings-snapshot: {}\n";
+  const body = yamlStringify({ "settings-snapshot": snapshot }, { indent: 2 });
+  return body.endsWith("\n") ? body : `${body}\n`;
 }
 
 export function bareTemplate(name: string): string {
@@ -54,5 +72,11 @@ skills: []
 # MCP servers. Names resolve against ~/.claude.json mcpServers, then .mcp.json of
 # enabled plugins. --strict-mcp-config is set, so only listed servers are loaded.
 mcps: []
+
+# Frozen snapshot of selected keys from ~/.claude/settings.json captured at edit
+# time. Keys here override whatever is live in the user settings file. Anything
+# not listed still falls through to live (when inherit-settings: true) or is
+# omitted (when inherit-settings: false). Refresh by re-running 'edit'.
+settings-snapshot: {}
 `;
 }

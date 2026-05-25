@@ -1,5 +1,11 @@
 #!/usr/bin/env node
 import { Command } from "commander";
+import {
+  accountAddCommand,
+  accountListCommand,
+  accountRefreshCommand,
+  accountRemoveCommand,
+} from "./commands/account.js";
 import { deleteCommand } from "./commands/delete.js";
 import { editCommand } from "./commands/edit.js";
 import { initCommand } from "./commands/init.js";
@@ -54,6 +60,41 @@ program
   .option("-y, --yes", "skip the confirmation prompt", false)
   .action(async (name: string, options: { yes: boolean }) => {
     await deleteCommand(name, { yes: options.yes });
+  });
+
+const account = program
+  .command("account")
+  .description("Manage Claude Max accounts (long-lived tokens stored in keychain)");
+
+account
+  .command("add")
+  .description("Register a new account by pasting a token from `claude setup-token`")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await accountAddCommand(name);
+  });
+
+account
+  .command("list")
+  .description("List registered accounts")
+  .action(() => {
+    accountListCommand();
+  });
+
+account
+  .command("remove")
+  .description("Remove a registered account (keychain + registry)")
+  .argument("<name>")
+  .action((name: string) => {
+    accountRemoveCommand(name);
+  });
+
+account
+  .command("refresh")
+  .description("Re-validate the stored token and update cached metadata")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await accountRefreshCommand(name);
   });
 
 program

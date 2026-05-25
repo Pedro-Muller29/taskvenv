@@ -33,6 +33,8 @@ export async function initCommand(name: string, options: InitOptions): Promise<v
           plugins: [],
           skills: [],
           mcps: [],
+          settingsSnapshot: {},
+          auth: undefined,
           confirmLabel: "Create env with these settings?",
         }),
       )

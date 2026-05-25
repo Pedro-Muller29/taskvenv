@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { confirm, spinner, text, isCancel, cancel } from "@clack/prompts";
+import { confirm, select, spinner, text, isCancel, cancel } from "@clack/prompts";
+import { type AccountMeta, loadAccounts } from "../accounts.js";
 import { CLAUDE_USER_SETTINGS } from "../paths.js";
 import {
   type AccountConnector,
@@ -21,8 +22,15 @@ export interface ConfigureInput {
   plugins: string[];
   skills: string[];
   mcps: string[];
+  settingsSnapshot: Record<string, unknown>;
+  auth?: { account: string };
   /** Items currently persisted in the manifest — get an "active" badge in the wizard. */
-  active?: { plugins: string[]; skills: string[]; mcps: string[] };
+  active?: {
+    plugins: string[];
+    skills: string[];
+    mcps: string[];
+    snapshotKeys: string[];
+  };
   /** Label for the final confirm prompt. */
   confirmLabel: string;
 }
@@ -37,6 +45,8 @@ export async function configureInteractive(
     initialValue: input.description,
   });
   abortIfCancelled(description);
+
+  const auth = await pickAccount(input.auth?.account);
 
   const pluginOptions = listInstalledPlugins().map((p) => ({
     value: p.id,
@@ -58,7 +68,10 @@ export async function configureInteractive(
       ? `Detected ${accountConnectors.length} account-level MCP(s)`
       : "No account-level MCPs detected",
   );
-  const settingsOptions = buildSettingsOptions(accountConnectors);
+
+  const liveSettings = readUserSettings();
+  const snapshotOptions = buildSnapshotOptions(liveSettings, input.settingsSnapshot);
+  const settingsOptions = buildSettingsOptions(accountConnectors, liveSettings);
   const settingsActive = input.active
     ? flagsToList(input.inheritBundled, input.inheritSettings)
     : undefined;
@@ -70,6 +83,7 @@ export async function configureInteractive(
     skills: input.skills,
     mcps: input.mcps,
     settings: flagsToList(input.inheritBundled, input.inheritSettings),
+    "user-settings": Object.keys(input.settingsSnapshot),
   };
   while (true) {
     const steps: WizardStep[] = [
@@ -105,12 +119,21 @@ export async function configureInteractive(
         active: settingsActive,
         emptyHint: "(no settings available)",
       },
+      {
+        key: "user-settings",
+        label: "Freeze user-settings keys (snapshot at save time)",
+        options: snapshotOptions,
+        initial: prev["user-settings"],
+        active: input.active?.snapshotKeys,
+        emptyHint: "no ~/.claude/settings.json keys to snapshot",
+      },
     ];
 
     const result = await runWizard(steps);
     if (!result) abort();
 
     const settingsPicked = new Set(result.selections.settings ?? []);
+    const snapshotPicked = result.selections["user-settings"] ?? [];
     const state: ManifestInput = {
       name: input.name,
       description: typeof description === "string" ? description.trim() : "",
@@ -122,6 +145,12 @@ export async function configureInteractive(
         result.selections.mcps ?? [],
         result.selections.plugins ?? [],
       ),
+      settingsSnapshot: captureSnapshot(
+        snapshotPicked,
+        liveSettings,
+        input.settingsSnapshot,
+      ),
+      auth,
     };
 
     printSummary(state, accountConnectors);
@@ -134,6 +163,7 @@ export async function configureInteractive(
       skills: state.skills,
       mcps: state.mcps,
       settings: flagsToList(state.inheritBundled, state.inheritSettings),
+      "user-settings": Object.keys(state.settingsSnapshot),
     };
     writeOut(c.dim("  reopening wizard…"));
   }
@@ -150,7 +180,10 @@ const BUNDLED_SKILL_EXAMPLES = [
   "/schedule",
 ];
 
-function buildSettingsOptions(connectors: AccountConnector[]) {
+function buildSettingsOptions(
+  connectors: AccountConnector[],
+  liveSettings: Record<string, unknown>,
+) {
   const bundledHint =
     connectors.length > 0
       ? `keep bundled skills + ${connectors.length} account MCP(s) — all-or-nothing`
@@ -170,12 +203,12 @@ function buildSettingsOptions(connectors: AccountConnector[]) {
     }
   }
 
-  const settingsKeys = readUserSettingsKeys();
+  const liveKeys = Object.keys(liveSettings);
   const settingsDetails: string[] = [];
-  if (settingsKeys.length === 0) {
+  if (liveKeys.length === 0) {
     settingsDetails.push("(no ~/.claude/settings.json found)");
   } else {
-    for (const key of settingsKeys) {
+    for (const key of liveKeys) {
       const note =
         key === "enabledPlugins"
           ? " — always overridden by the env's plugins:"
@@ -194,23 +227,116 @@ function buildSettingsOptions(connectors: AccountConnector[]) {
     {
       value: "inherit-settings",
       label: "inherit-settings",
-      hint: "merge ~/.claude/settings.json keys into the overlay",
+      hint: "merge live ~/.claude/settings.json keys into the overlay (read on every run)",
       details: settingsDetails,
     },
   ];
 }
 
-function readUserSettingsKeys(): string[] {
-  if (!existsSync(CLAUDE_USER_SETTINGS)) return [];
+function buildSnapshotOptions(
+  liveSettings: Record<string, unknown>,
+  currentSnapshot: Record<string, unknown>,
+) {
+  const liveKeys = new Set(
+    Object.keys(liveSettings).filter((k) => k !== "enabledPlugins"),
+  );
+  const snapshotKeys = new Set(Object.keys(currentSnapshot));
+  const all = new Set<string>([...liveKeys, ...snapshotKeys]);
+
+  return [...all].sort().map((key) => {
+    const inLive = liveKeys.has(key);
+    const inSnap = snapshotKeys.has(key);
+    const sourceValue = inLive ? liveSettings[key] : currentSnapshot[key];
+    let hint: string;
+    if (inLive && inSnap) {
+      hint = "saved — re-saving refreshes from live";
+    } else if (inLive) {
+      hint = "live (not yet snapshotted)";
+    } else {
+      hint = "stale — no longer in ~/.claude/settings.json";
+    }
+    return {
+      value: key,
+      label: key,
+      hint,
+      details: previewValue(sourceValue),
+    };
+  });
+}
+
+function previewValue(value: unknown): string[] {
+  let pretty: string;
+  try {
+    pretty = JSON.stringify(value, null, 2) ?? "undefined";
+  } catch {
+    pretty = String(value);
+  }
+  const lines = pretty.split("\n");
+  if (lines.length <= 6) return lines;
+  return [...lines.slice(0, 5), `… (+${lines.length - 5} more lines)`];
+}
+
+function captureSnapshot(
+  pickedKeys: string[],
+  liveSettings: Record<string, unknown>,
+  currentSnapshot: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of pickedKeys) {
+    if (key in liveSettings) {
+      out[key] = liveSettings[key];
+    } else if (key in currentSnapshot) {
+      out[key] = currentSnapshot[key];
+    }
+  }
+  return out;
+}
+
+async function pickAccount(
+  current: string | undefined,
+): Promise<{ account: string } | undefined> {
+  const accounts = loadAccounts();
+  const entries = Object.entries(accounts);
+  if (entries.length === 0) {
+    writeOut(
+      c.dim(
+        "  no accounts registered — using global claude.ai session. Add one with: claude-venv account add <name>",
+      ),
+    );
+    return undefined;
+  }
+  const options: { value: string; label: string; hint?: string }[] = [
+    {
+      value: "__none__",
+      label: "(none — use global claude.ai session)",
+    },
+    ...entries.map(([name, meta]) => ({
+      value: name,
+      label: name,
+      hint: `${meta.email} · ${meta.orgName} · ${meta.subscriptionType}`,
+    })),
+  ];
+  const chosen = await select({
+    message: "Tie this venv to which account?",
+    options,
+    initialValue: current ?? "__none__",
+  });
+  abortIfCancelled(chosen);
+  if (chosen === "__none__") return undefined;
+  return { account: chosen as string };
+}
+
+function readUserSettings(): Record<string, unknown> {
+  if (!existsSync(CLAUDE_USER_SETTINGS)) return {};
   try {
     const parsed = JSON.parse(readFileSync(CLAUDE_USER_SETTINGS, "utf8"));
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return Object.keys(parsed);
+      return parsed as Record<string, unknown>;
     }
   } catch {
-    // malformed JSON — skip details
+    // malformed JSON — treat as empty
   }
-  return [];
+  return {};
 }
 
 function printAccountConnectorsHint(connectors: AccountConnector[]): void {
@@ -245,12 +371,14 @@ function printSummary(state: ManifestInput, accountConnectors: AccountConnector[
   writeOut(`${c.cyan("◆")}  ${c.bold("Summary")}  ${c.dim(state.name)}`);
   writeOut(bar);
   writeOut(`${bar}  ${c.bold("description")}       ${state.description || c.dim("(empty)")}`);
+  writeOut(`${bar}  ${c.bold("auth.account")}      ${authLabel(state.auth)}`);
   writeOut(`${bar}  ${c.bold("inherit-bundled")}   ${flagText(state.inheritBundled)}`);
   writeOut(`${bar}  ${c.bold("inherit-settings")}  ${flagText(state.inheritSettings)}`);
   printSection(bar, "plugins", state.plugins);
   printSection(bar, "skills", state.skills);
   printSection(bar, "mcps", state.mcps);
   printAccountSection(bar, accountConnectors, state.inheritBundled);
+  printSection(bar, "settings-snapshot", Object.keys(state.settingsSnapshot));
   writeOut(bar);
 }
 
@@ -271,6 +399,13 @@ function printAccountSection(
 
 function flagText(value: boolean): string {
   return value ? c.green("yes") : c.dim("no");
+}
+
+function authLabel(auth: { account: string } | undefined): string {
+  if (!auth) return c.dim("(global session)");
+  const meta = loadAccounts()[auth.account] as AccountMeta | undefined;
+  if (!meta) return c.yellow(`${auth.account} (not in registry)`);
+  return `${c.green(auth.account)} ${c.dim(`(${meta.email})`)}`;
 }
 
 function printSection(bar: string, label: string, items: string[]): void {

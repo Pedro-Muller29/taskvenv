@@ -9,6 +9,10 @@ export interface Manifest {
   plugins: string[];
   skills: string[];
   mcps: string[];
+  /** Frozen values from ~/.claude/settings.json captured at edit time. */
+  settingsSnapshot: Record<string, unknown>;
+  /** Optional binding to a registered claude-venv account. */
+  auth?: { account: string };
 }
 
 export function loadManifest(path: string): Manifest {
@@ -32,7 +36,29 @@ export function loadManifest(path: string): Manifest {
     plugins: asStringArray(doc.plugins, "plugins", path),
     skills: asStringArray(doc.skills, "skills", path),
     mcps: asStringArray(doc.mcps, "mcps", path),
+    settingsSnapshot: asRecord(doc["settings-snapshot"], "settings-snapshot", path),
+    auth: parseAuth(doc.auth, path),
   };
+}
+
+function parseAuth(value: unknown, path: string): { account: string } | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Manifest at ${path}: field "auth" must be a mapping`);
+  }
+  const account = (value as Record<string, unknown>).account;
+  if (typeof account !== "string" || !account.trim()) {
+    throw new Error(`Manifest at ${path}: field "auth.account" must be a non-empty string`);
+  }
+  return { account: account.trim() };
+}
+
+function asRecord(value: unknown, field: string, path: string): Record<string, unknown> {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Manifest at ${path}: field "${field}" must be a mapping`);
+  }
+  return value as Record<string, unknown>;
 }
 
 function asStringArray(value: unknown, field: string, path: string): string[] {
