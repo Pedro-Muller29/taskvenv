@@ -42,3 +42,11 @@ export function envOverlaySettings(name: string): string {
 export function envMcpConfig(name: string): string {
   return join(envDir(name), "mcp.json");
 }
+
+export function envLocalSkillsDir(name: string): string {
+  return join(envDir(name), "skills");
+}
+
+export function envLocalSkillDir(name: string, skillId: string): string {
+  return join(envLocalSkillsDir(name), skillId);
+}

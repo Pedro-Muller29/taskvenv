@@ -36,7 +36,7 @@ export interface BuiltOverlay {
 
 export function buildOverlay(manifest: Manifest): BuiltOverlay {
   const plugins = manifest.plugins.map(resolvePlugin);
-  const skills = manifest.skills.map(resolveSkill);
+  const skills = manifest.skills.map((id) => resolveSkill(id, manifest.name));
   const mcps = manifest.mcps.map((n) => resolveMcp(n, plugins));
 
   const overlayDir = envOverlayDir(manifest.name);

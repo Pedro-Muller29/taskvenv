@@ -52,7 +52,11 @@ export async function configureInteractive(
     value: p.id,
     label: p.id,
   }));
-  const skillOptions = listAvailableSkills().map((id) => ({ value: id, label: id }));
+  const skillOptions = listAvailableSkills(input.name).map((s) => ({
+    value: s.id,
+    label: s.id,
+    hint: s.source === "local" ? "venv-local" : "global",
+  }));
   const mcpOptionsFor = (sel: Record<string, string[]>) =>
     listAvailableMcps((sel.plugins ?? []).map(resolvePlugin)).map((m) => ({
       value: m.name,

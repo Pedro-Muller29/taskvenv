@@ -27,7 +27,7 @@ export function showCommand(name: string): void {
 
   const manifest = loadManifest(path);
   const plugins = resolvePlugins(manifest.plugins);
-  const skills = resolveSkills(manifest.skills);
+  const skills = resolveSkills(manifest.skills, manifest.name);
   const mcps = resolveMcps(
     manifest.mcps,
     plugins.flatMap((p) => (p.ok ? [p.value] : [])),
@@ -87,7 +87,11 @@ function printSkills(skills: Resolution<ResolvedSkill>[]): void {
   writeOut(`\n${c.bold("skills")} ${c.dim(`(${skills.length})`)}`);
   for (const r of skills) {
     if (r.ok) {
-      writeOut(`  ${sym.ok} ${c.bold(r.id)} ${sym.arrow} ${c.dim(r.value.path)}`);
+      const badge =
+        r.value.source === "local" ? c.green("local") : c.cyan("global");
+      writeOut(
+        `  ${sym.ok} ${c.bold(r.id)}  ${badge}  ${sym.arrow} ${c.dim(r.value.path)}`,
+      );
     } else {
       writeOut(`  ${sym.err} ${c.red(r.id)}`);
       writeOut(`      ${c.dim(r.error)}`);

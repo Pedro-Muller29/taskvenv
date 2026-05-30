@@ -23,8 +23,11 @@ function safe<T>(id: string, fn: () => T): Resolution<T> {
   }
 }
 
-export function resolveSkills(ids: string[]): Resolution<ResolvedSkill>[] {
-  return ids.map((id) => safe(id, () => resolveSkill(id)));
+export function resolveSkills(
+  ids: string[],
+  envName?: string,
+): Resolution<ResolvedSkill>[] {
+  return ids.map((id) => safe(id, () => resolveSkill(id, envName)));
 }
 
 export function resolvePlugins(ids: string[]): Resolution<ResolvedPlugin>[] {

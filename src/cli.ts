@@ -12,6 +12,11 @@ import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
 import { runCommand } from "./commands/run.js";
 import { showCommand } from "./commands/show.js";
+import {
+  skillAddCommand,
+  skillListCommand,
+  skillRemoveCommand,
+} from "./commands/skill.js";
 import { writeErr } from "./ui.js";
 
 const program = new Command();
@@ -95,6 +100,36 @@ account
   .argument("<name>")
   .action(async (name: string) => {
     await accountRefreshCommand(name);
+  });
+
+const skill = program
+  .command("skill")
+  .description("Install/uninstall standalone skills inside a venv (deep copy)");
+
+skill
+  .command("add")
+  .description("Copy a skill into ~/.claude-venv/envs/<env>/skills/ and register it")
+  .argument("<env>")
+  .argument("<source>", "path to a skill dir OR id of a skill in ~/.claude/skills/")
+  .action((env: string, source: string) => {
+    skillAddCommand(env, source);
+  });
+
+skill
+  .command("remove")
+  .description("Delete the venv-local copy and remove the id from the manifest")
+  .argument("<env>")
+  .argument("<id>")
+  .action((env: string, id: string) => {
+    skillRemoveCommand(env, id);
+  });
+
+skill
+  .command("list")
+  .description("List skills registered in <env>, marking local vs global vs missing")
+  .argument("<env>")
+  .action((env: string) => {
+    skillListCommand(env);
   });
 
 program

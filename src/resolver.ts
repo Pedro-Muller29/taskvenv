@@ -9,11 +9,21 @@ import {
   CLAUDE_PLUGINS_CACHE,
   CLAUDE_SKILLS_DIR,
   CLAUDE_USER_CONFIG,
+  envLocalSkillDir,
+  envLocalSkillsDir,
 } from "./paths.js";
+
+export type SkillSource = "local" | "global";
 
 export interface ResolvedSkill {
   id: string;
   path: string;
+  source: SkillSource;
+}
+
+export interface AvailableSkill {
+  id: string;
+  source: SkillSource;
 }
 
 export interface ResolvedMcp {
@@ -27,16 +37,27 @@ export interface ResolvedPlugin {
   installPath: string;
 }
 
-export function resolveSkill(id: string): ResolvedSkill {
-  const path = join(CLAUDE_SKILLS_DIR, id);
-  if (!existsSync(path) || !statSync(path).isDirectory()) {
-    throw new Error(
-      `Skill "${id}" not found at ${path}. Standalone skills live in ~/.claude/skills/. ` +
-        `If "${id}" is a plugin skill (e.g. "claude-md-management:claude-md-improver"), ` +
-        `enable its plugin under "plugins:" instead.`,
-    );
+export function resolveSkill(id: string, envName?: string): ResolvedSkill {
+  if (envName) {
+    const localPath = envLocalSkillDir(envName, id);
+    if (existsSync(localPath) && statSync(localPath).isDirectory()) {
+      return { id, path: localPath, source: "local" };
+    }
   }
-  return { id, path };
+  const globalPath = join(CLAUDE_SKILLS_DIR, id);
+  if (existsSync(globalPath) && statSync(globalPath).isDirectory()) {
+    return { id, path: globalPath, source: "global" };
+  }
+  const localHint = envName
+    ? ` or ${envLocalSkillDir(envName, id)}`
+    : "";
+  throw new Error(
+    `Skill "${id}" not found at ${globalPath}${localHint}. ` +
+      `Standalone skills live in ~/.claude/skills/ or, when installed per-venv, ` +
+      `in ~/.claude-venv/envs/<name>/skills/. ` +
+      `If "${id}" is a plugin skill (e.g. "claude-md-management:claude-md-improver"), ` +
+      `enable its plugin under "plugins:" instead.`,
+  );
 }
 
 export function resolvePlugin(id: string): ResolvedPlugin {
@@ -127,11 +148,27 @@ function readPluginMcpServers(
   return {};
 }
 
-export function listAvailableSkills(): string[] {
-  if (!existsSync(CLAUDE_SKILLS_DIR)) return [];
-  return readdirSync(CLAUDE_SKILLS_DIR).filter((entry) => {
-    return statSync(join(CLAUDE_SKILLS_DIR, entry)).isDirectory();
-  });
+export function listAvailableSkills(envName?: string): AvailableSkill[] {
+  const seen = new Map<string, SkillSource>();
+  if (envName) {
+    const localDir = envLocalSkillsDir(envName);
+    if (existsSync(localDir)) {
+      for (const entry of readdirSync(localDir)) {
+        if (statSync(join(localDir, entry)).isDirectory()) {
+          seen.set(entry, "local");
+        }
+      }
+    }
+  }
+  if (existsSync(CLAUDE_SKILLS_DIR)) {
+    for (const entry of readdirSync(CLAUDE_SKILLS_DIR)) {
+      if (seen.has(entry)) continue;
+      if (statSync(join(CLAUDE_SKILLS_DIR, entry)).isDirectory()) {
+        seen.set(entry, "global");
+      }
+    }
+  }
+  return [...seen.entries()].map(([id, source]) => ({ id, source }));
 }
 
 export function listInstalledPlugins(): ResolvedPlugin[] {
