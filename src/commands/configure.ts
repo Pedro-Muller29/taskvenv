@@ -58,7 +58,7 @@ export async function configureInteractive(
     hint: s.source === "local" ? "venv-local" : "global",
   }));
   const mcpOptionsFor = (sel: Record<string, string[]>) =>
-    listAvailableMcps((sel.plugins ?? []).map(resolvePlugin)).map((m) => ({
+    listAvailableMcps((sel.plugins ?? []).map((id) => resolvePlugin(id))).map((m) => ({
       value: m.name,
       label: m.name,
       hint: m.source === "plugin" ? `via ${m.pluginId}` : "user",
@@ -424,7 +424,7 @@ function printSection(bar: string, label: string, items: string[]): void {
 }
 
 function filterMcpsByPlugins(mcps: string[], pluginIds: string[]): string[] {
-  const resolved = pluginIds.map(resolvePlugin);
+  const resolved = pluginIds.map((id) => resolvePlugin(id));
   const available = new Set(listAvailableMcps(resolved).map((m) => m.name));
   return mcps.filter((m) => available.has(m));
 }

@@ -28,7 +28,7 @@ export function showCommand(nameArg?: string): void {
   }
 
   const manifest = loadManifest(path);
-  const plugins = resolvePlugins(manifest.plugins);
+  const plugins = resolvePlugins(manifest.plugins, manifest.name);
   const skills = resolveSkills(manifest.skills, manifest.name);
   const mcps = resolveMcps(
     manifest.mcps,
@@ -76,8 +76,16 @@ function printPlugins(plugins: Resolution<ResolvedPlugin>[]): void {
   writeOut(`\n${c.bold("plugins")} ${c.dim(`(${plugins.length})`)}`);
   for (const r of plugins) {
     if (r.ok) {
-      writeOut(`  ${sym.ok} ${c.bold(r.id)} ${sym.arrow} ${r.value.id}`);
-      writeOut(`      ${c.dim(r.value.installPath)}`);
+      const badge =
+        r.value.source === "env"
+          ? c.green("env")
+          : c.yellow("global");
+      writeOut(`  ${sym.ok} ${c.bold(r.id)}  ${badge}  ${sym.arrow} ${r.value.id}`);
+      const note =
+        r.value.source === "global"
+          ? c.dim("  (env copy installed on first run)")
+          : "";
+      writeOut(`      ${c.dim(r.value.installPath)}${note}`);
     } else {
       writeOut(`  ${sym.err} ${c.red(r.id)}`);
       writeOut(`      ${c.dim(r.error)}`);

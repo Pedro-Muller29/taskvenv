@@ -44,6 +44,14 @@ export function envOverlaySettings(name: string): string {
   return join(envOverlayDir(name), "settings.json");
 }
 
+// The env's own plugin registry, materialized by Claude Code on first run under
+// CLAUDE_CONFIG_DIR (= envOverlayDir). It is the source of truth for what the
+// activated env actually loads, and can point at a different installPath/version
+// than the global ~/.claude registry.
+export function envInstalledPlugins(name: string): string {
+  return join(envOverlayDir(name), "plugins", "installed_plugins.json");
+}
+
 export function envMcpConfig(name: string): string {
   return join(envDir(name), "mcp.json");
 }

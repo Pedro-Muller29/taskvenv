@@ -30,8 +30,11 @@ export function resolveSkills(
   return ids.map((id) => safe(id, () => resolveSkill(id, envName)));
 }
 
-export function resolvePlugins(ids: string[]): Resolution<ResolvedPlugin>[] {
-  return ids.map((id) => safe(id, () => resolvePlugin(id)));
+export function resolvePlugins(
+  ids: string[],
+  envName?: string,
+): Resolution<ResolvedPlugin>[] {
+  return ids.map((id) => safe(id, () => resolvePlugin(id, envName)));
 }
 
 export function resolveMcps(

@@ -9,6 +9,7 @@ import {
   CLAUDE_PLUGINS_CACHE,
   CLAUDE_SKILLS_DIR,
   CLAUDE_USER_CONFIG,
+  envInstalledPlugins,
   envLocalSkillDir,
   envLocalSkillsDir,
 } from "./paths.js";
@@ -32,9 +33,15 @@ export interface ResolvedMcp {
   source: "user" | "plugin";
 }
 
+export type PluginSource = "env" | "global";
+
 export interface ResolvedPlugin {
   id: string;
   installPath: string;
+  // "env": resolved from the env's own registry (what activation will load).
+  // "global": only the global ~/.claude registry has it — the env will
+  // materialize its own copy (possibly a different version) on first run.
+  source: PluginSource;
 }
 
 // A real (non-symlink) directory. After the storage refactor an env-local
@@ -72,23 +79,50 @@ export function resolveSkill(id: string, envName?: string): ResolvedSkill {
   );
 }
 
-export function resolvePlugin(id: string): ResolvedPlugin {
-  const installed = readInstalledPlugins();
-  const match = Object.entries(installed).find(([key]) => {
-    return key === id || key.split("@")[0] === id;
-  });
-  if (!match) {
+export function resolvePlugin(id: string, envName?: string): ResolvedPlugin {
+  // Prefer the env's own registry: at runtime `taskvenv run` points
+  // CLAUDE_CONFIG_DIR at envOverlayDir, so Claude Code loads plugins from there
+  // — a different installPath (and often a different marketplace commit) than
+  // the global registry. Fall back to global when the env has not been run yet
+  // (registry absent) or simply does not list this plugin.
+  if (envName) {
+    const fromEnv = findInstalledPlugin(envInstalledPlugins(envName), id);
+    if (fromEnv) {
+      return { id: fromEnv.fullId, installPath: fromEnv.installPath, source: "env" };
+    }
+  }
+  const fromGlobal = findInstalledPlugin(CLAUDE_INSTALLED_PLUGINS, id);
+  if (!fromGlobal) {
     throw new Error(
       `Plugin "${id}" is not installed. Run "claude plugin install ${id}" first, ` +
         `or check ~/.claude/plugins/installed_plugins.json.`,
     );
   }
+  return {
+    id: fromGlobal.fullId,
+    installPath: fromGlobal.installPath,
+    source: "global",
+  };
+}
+
+// Look up a plugin in a given installed_plugins.json by exact id or by the
+// short name before "@marketplace". Returns null when the registry is absent or
+// has no such plugin; throws only when a matched entry is structurally broken.
+function findInstalledPlugin(
+  registryPath: string,
+  id: string,
+): { fullId: string; installPath: string } | null {
+  const installed = readInstalledPlugins(registryPath);
+  const match = Object.entries(installed).find(([key]) => {
+    return key === id || key.split("@")[0] === id;
+  });
+  if (!match) return null;
   const [fullId, installs] = match;
   const head = installs[0];
   if (!head?.installPath) {
     throw new Error(`Plugin "${fullId}" has no installPath in installed_plugins.json`);
   }
-  return { id: fullId, installPath: head.installPath };
+  return { fullId, installPath: head.installPath };
 }
 
 export function resolveMcp(
@@ -128,9 +162,11 @@ interface InstalledPluginEntry {
   scope?: string;
 }
 
-function readInstalledPlugins(): Record<string, InstalledPluginEntry[]> {
-  if (!existsSync(CLAUDE_INSTALLED_PLUGINS)) return {};
-  const parsed = readJson(CLAUDE_INSTALLED_PLUGINS);
+function readInstalledPlugins(
+  registryPath: string,
+): Record<string, InstalledPluginEntry[]> {
+  if (!existsSync(registryPath)) return {};
+  const parsed = readJson(registryPath);
   return (parsed?.plugins ?? {}) as Record<string, InstalledPluginEntry[]>;
 }
 
@@ -183,13 +219,15 @@ export function listAvailableSkills(envName?: string): AvailableSkill[] {
   return [...seen.entries()].map(([id, source]) => ({ id, source }));
 }
 
+// The catalog of plugins installed globally — the menu `configure` offers when
+// building a manifest, before any env exists to resolve against.
 export function listInstalledPlugins(): ResolvedPlugin[] {
-  const installed = readInstalledPlugins();
+  const installed = readInstalledPlugins(CLAUDE_INSTALLED_PLUGINS);
   const result: ResolvedPlugin[] = [];
   for (const [fullId, installs] of Object.entries(installed)) {
     const head = installs[0];
     if (head?.installPath) {
-      result.push({ id: fullId, installPath: head.installPath });
+      result.push({ id: fullId, installPath: head.installPath, source: "global" });
     }
   }
   return result;
