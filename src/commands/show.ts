@@ -16,8 +16,10 @@ import {
   listAccountConnectorsSync,
 } from "../resolver.js";
 import { c, sym, writeErr, writeOut } from "../ui.js";
+import { resolveEnvName } from "../env-name.js";
 
-export function showCommand(name: string): void {
+export function showCommand(nameArg?: string): void {
+  const name = resolveEnvName(nameArg);
   const path = envManifest(name);
   if (!existsSync(path)) {
     throw new Error(

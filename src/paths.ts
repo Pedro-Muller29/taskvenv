@@ -44,7 +44,11 @@ export function envMcpConfig(name: string): string {
 }
 
 export function envLocalSkillsDir(name: string): string {
-  return join(envDir(name), "skills");
+  return join(envOverlayDir(name), "skills");
+}
+
+export function envBinDir(name: string): string {
+  return join(envDir(name), "bin");
 }
 
 export function envLocalSkillDir(name: string, skillId: string): string {

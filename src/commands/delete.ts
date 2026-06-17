@@ -2,15 +2,17 @@ import { existsSync, rmSync } from "node:fs";
 import { confirm, isCancel } from "@clack/prompts";
 import { envDir, envManifest } from "../paths.js";
 import { c, sym, writeOut } from "../ui.js";
+import { resolveEnvName } from "../env-name.js";
 
 export interface DeleteOptions {
   yes: boolean;
 }
 
 export async function deleteCommand(
-  name: string,
+  nameArg: string | undefined,
   options: DeleteOptions,
 ): Promise<void> {
+  const name = resolveEnvName(nameArg);
   const dir = envDir(name);
   if (!existsSync(envManifest(name))) {
     throw new Error(`Env "${name}" not found at ${dir}`);

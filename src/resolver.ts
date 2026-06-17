@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -37,10 +37,22 @@ export interface ResolvedPlugin {
   installPath: string;
 }
 
+// A real (non-symlink) directory. After the storage refactor an env-local
+// skill path may be a real dir (source "local") or a symlink reflecting a
+// global skill (source "global"); lstatSync does not follow symlinks, so a
+// symlink's isDirectory() is false here and is correctly excluded.
+function isRealDir(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 export function resolveSkill(id: string, envName?: string): ResolvedSkill {
   if (envName) {
     const localPath = envLocalSkillDir(envName, id);
-    if (existsSync(localPath) && statSync(localPath).isDirectory()) {
+    if (isRealDir(localPath)) {
       return { id, path: localPath, source: "local" };
     }
   }
@@ -154,7 +166,7 @@ export function listAvailableSkills(envName?: string): AvailableSkill[] {
     const localDir = envLocalSkillsDir(envName);
     if (existsSync(localDir)) {
       for (const entry of readdirSync(localDir)) {
-        if (statSync(join(localDir, entry)).isDirectory()) {
+        if (isRealDir(join(localDir, entry))) {
           seen.set(entry, "local");
         }
       }

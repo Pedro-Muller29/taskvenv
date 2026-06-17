@@ -1,6 +1,7 @@
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -17,6 +18,8 @@ import {
 } from "../paths.js";
 import { loadManifest } from "../manifest.js";
 import { renderManifest, type ManifestInput } from "./init-manifest.js";
+import { resolveEnvName } from "../env-name.js";
+import { migrateSkillsLayout } from "../migrate.js";
 import { c, sym, writeOut } from "../ui.js";
 
 export interface SkillSource {
@@ -24,7 +27,9 @@ export interface SkillSource {
   label: string;
 }
 
-export function skillAddCommand(envName: string, source: string): void {
+export function skillAddCommand(envArg: string | undefined, source: string): void {
+  const envName = resolveEnvName(envArg);
+  migrateSkillsLayout(envName);
   const manifestPath = requireEnv(envName);
   const src = resolveSource(source);
   const id = readSkillId(src.path) ?? basename(src.path);
@@ -49,7 +54,9 @@ export function skillAddCommand(envName: string, source: string): void {
   );
 }
 
-export function skillRemoveCommand(envName: string, id: string): void {
+export function skillRemoveCommand(envArg: string | undefined, id: string): void {
+  const envName = resolveEnvName(envArg);
+  migrateSkillsLayout(envName);
   const manifestPath = requireEnv(envName);
   validateId(id);
 
@@ -79,7 +86,9 @@ export function skillRemoveCommand(envName: string, id: string): void {
   writeOut(`${sym.ok} Uninstalled ${c.bold(id)} from ${c.bold(envName)} ${c.dim(`(${parts.join(", ")})`)}`);
 }
 
-export function skillListCommand(envName: string): void {
+export function skillListCommand(envArg?: string): void {
+  const envName = resolveEnvName(envArg);
+  migrateSkillsLayout(envName);
   requireEnv(envName);
   const manifest = loadManifest(envManifest(envName));
   const enabled = new Set(manifest.skills);
@@ -88,7 +97,7 @@ export function skillListCommand(envName: string): void {
   const localDir = envLocalSkillsDir(envName);
   if (existsSync(localDir)) {
     for (const entry of readdirSync(localDir)) {
-      if (statSync(join(localDir, entry)).isDirectory()) {
+      if (lstatSync(join(localDir, entry)).isDirectory()) {
         rows.push({ id: entry, source: "local", inManifest: enabled.has(entry) });
       }
     }

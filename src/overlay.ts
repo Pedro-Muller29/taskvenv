@@ -1,7 +1,9 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -40,11 +42,10 @@ export function buildOverlay(manifest: Manifest): BuiltOverlay {
   const mcps = manifest.mcps.map((n) => resolveMcp(n, plugins));
 
   const overlayDir = envOverlayDir(manifest.name);
-  rmSync(overlayDir, { recursive: true, force: true });
   mkdirSync(overlayDir, { recursive: true });
 
   writeUserStateFile(manifest, overlayDir);
-  writeSkillsOverlay(manifest.name, skills);
+  syncSkillsDir(manifest.name, skills);
   writeSettingsOverlay(manifest, plugins);
   const mcpConfigPath = writeMcpConfig(manifest.name, mcps);
 
@@ -54,6 +55,10 @@ export function buildOverlay(manifest: Manifest): BuiltOverlay {
 function writeUserStateFile(manifest: Manifest, overlayDir: string): void {
   if (!existsSync(CLAUDE_USER_CONFIG)) return;
   const target = join(overlayDir, ".claude.json");
+  // The overlay dir is no longer wiped each run, so a prior symlink/file may
+  // exist: symlinkSync would throw EEXIST and writeFileSync would follow an
+  // existing symlink into the user's real ~/.claude.json. Clear it first.
+  rmSync(target, { force: true });
   if (!manifest.auth) {
     symlinkSync(CLAUDE_USER_CONFIG, target, "file");
     return;
@@ -78,11 +83,34 @@ function writeUserStateFile(manifest: Manifest, overlayDir: string): void {
   writeFileSync(target, JSON.stringify(global, null, 2) + "\n", { mode: 0o600 });
 }
 
-function writeSkillsOverlay(envName: string, skills: ResolvedSkill[]): void {
+function lstatSafe(p: string) {
+  try {
+    return lstatSync(p);
+  } catch {
+    return undefined;
+  }
+}
+
+// Idempotent skills sync. Venv-local skills are real dirs living directly at
+// <skillsDir>/<id>, so we must not wipe the dir wholesale. Purge only entries
+// not in the manifest, leave local skills untouched, and (re)link globals.
+function syncSkillsDir(envName: string, skills: ResolvedSkill[]): void {
   const dir = envOverlaySkillsDir(envName);
   mkdirSync(dir, { recursive: true });
+
+  const wantedIds = new Set(skills.map((s) => s.id));
+  for (const entry of readdirSync(dir)) {
+    if (!wantedIds.has(entry)) {
+      rmSync(join(dir, entry), { recursive: true, force: true });
+    }
+  }
+
   for (const skill of skills) {
-    symlinkSync(skill.path, `${dir}/${skill.id}`, "dir");
+    const target = join(dir, skill.id);
+    if (skill.source === "local") continue; // already a real dir, preserved above
+    // lstatSafe catches dangling symlinks that existsSync would miss.
+    if (lstatSafe(target)) rmSync(target, { recursive: true, force: true });
+    symlinkSync(skill.path, target, "dir");
   }
 }
 

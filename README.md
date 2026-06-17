@@ -9,18 +9,93 @@ See [docs/adr/0001-foundational-architecture.md](docs/adr/0001-foundational-arch
 ```
 claude-venv init <name>                Create env interactively via wizard
                                          --bare     skip the wizard, write a commented template
-claude-venv edit <name>                Reopen the wizard to modify an existing env
+claude-venv edit [<name>]              Reopen the wizard to modify an existing env
 claude-venv list                       List all envs
-claude-venv show <name>                Print manifest and resolved skills/plugins/mcps
-claude-venv run <name> [-- ...args]    Build the overlay and exec claude
+claude-venv activate <name>            Spawn a subshell with the env active
+claude-venv show [<name>]              Print manifest and resolved skills/plugins/mcps
+claude-venv run [<name>] [-- ...args]  Build the overlay and exec claude (the activate shim)
                                          --dry-run  print resolved command without exec
-claude-venv delete <name>              Remove env directory entirely
+claude-venv install [<name>] -- <cmd>  Run an installer, harvest its skills into the env
+claude-venv skill add [<name>] <id>    Add a skill to the env's local store
+claude-venv skill remove [<name>] <id> Remove a local skill from the env
+claude-venv skill list [<name>]        List the env's local skills
+claude-venv delete [<name>]            Remove env directory entirely
                                          -y, --yes  skip confirmation prompt
 claude-venv account add <name>         Register a Claude Max account (paste a setup-token)
 claude-venv account list               List registered accounts
 claude-venv account remove <name>      Remove an account (keychain + registry)
 claude-venv account refresh <name>     Re-validate the stored token
 ```
+
+The `<name>` argument is **optional** for every subcommand run from inside an
+activated subshell — it defaults to `$CLAUDE_VENV` (the active env). Outside an
+activated subshell it is required.
+
+## Activate
+
+`activate` is the primary workflow — like a Python venv, it spawns a child
+`$SHELL` with the env "active" and drops you into the env directory:
+
+```
+$ claude-venv activate dev
+(dev) $ claude                     # plain `claude` runs the dev overlay
+(dev) $ claude-venv show           # no <env> needed — defaults to $CLAUDE_VENV
+(dev) $ npx --yes @tech-leads-club/agent-skills install -s tlc-spec-driven -a claude-code
+(dev) $ exit                       # leave the subshell
+$
+```
+
+Inside the subshell:
+
+- `$CLAUDE_VENV` is set to `dev`, and the prompt is prefixed with `(dev)`.
+- A `claude` shim is first on `PATH`, so a bare `claude` transparently runs the
+  env's overlay via `claude-venv run` — you don't have to type `run`.
+- The cwd is the env directory, so a local installer that writes to
+  `./.claude/skills/...` lands directly in the env (see [Install](#install)).
+- The `<env>` argument is optional for every subcommand; it defaults to the
+  active env.
+
+Nesting is blocked: `exit` an active venv before activating another.
+
+## Install
+
+`install` runs **any** installer command in a sandboxed cwd + `HOME`, then
+harvests whatever it dropped under `.claude/skills/*` into the env's local
+skill store and registers it in the manifest:
+
+```
+$ claude-venv install dev -- npx --yes @tech-leads-club/agent-skills install -s tlc-spec-driven -a claude-code
+```
+
+Everything after `--` is the installer command, run verbatim. If the installer
+drops nothing under `.claude/skills/`, `install` exits 0 without touching the
+manifest.
+
+The env can be named explicitly, or omitted inside an activated subshell:
+
+```
+$ claude-venv install dev -- npx ...        # explicit env
+(dev) $ claude-venv install -- npx ...      # inside activate, defaults to $CLAUDE_VENV
+```
+
+Venv-local skills live under `<envdir>/.claude/skills/<id>` (unified with the
+overlay). Manage them directly with `claude-venv skill add|remove|list`.
+
+## Run (lower-level primitive)
+
+`run` is the primitive that `activate`'s `claude` shim calls under the hood: it
+builds the overlay and execs `claude` with the composed flags, exporting the
+bound account token. Reach for it directly for **non-interactive / one-shot**
+use — scripts, CI, or piping a prompt — where you don't want a persistent
+subshell:
+
+```
+$ claude-venv run dev -- -p "summarize the diff"   # one-shot, no subshell
+$ claude-venv run dev --dry-run                     # print resolved command, don't exec
+```
+
+Everything after `--` is forwarded to `claude`. Inside an activated subshell the
+`<env>` argument is optional and a bare `claude` already routes through `run`.
 
 ## Accounts (multi-account Claude Max)
 
@@ -30,7 +105,7 @@ The Claude CLI keychain holds **one** OAuth token per macOS user — so it can o
 $ claude setup-token                       # in a fresh terminal, browser OAuth
 $ claude-venv account add work             # paste the token
 $ claude-venv init my-work-env             # wizard asks which account to bind
-$ claude-venv run my-work-env              # spawns claude with the work token
+$ claude-venv activate my-work-env         # subshell; bare `claude` uses the work token
 ```
 
 Tokens never touch `env.yaml`. The manifest just references the account by name:

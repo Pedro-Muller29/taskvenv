@@ -6,9 +6,11 @@ import {
   accountRefreshCommand,
   accountRemoveCommand,
 } from "./commands/account.js";
+import { activateCommand } from "./commands/activate.js";
 import { deleteCommand } from "./commands/delete.js";
 import { editCommand } from "./commands/edit.js";
 import { initCommand } from "./commands/init.js";
+import { installCommand } from "./commands/install.js";
 import { listCommand } from "./commands/list.js";
 import { runCommand } from "./commands/run.js";
 import { showCommand } from "./commands/show.js";
@@ -45,26 +47,35 @@ program
 program
   .command("edit")
   .description("Reopen the interactive wizard to modify an existing env")
-  .argument("<name>")
-  .action(async (name: string) => {
+  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
+  .action(async (name: string | undefined) => {
     await editCommand(name);
   });
 
 program
   .command("show")
   .description("Print manifest and resolved skills/plugins/mcps for <name>")
-  .argument("<name>")
-  .action((name: string) => {
+  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
+  .action((name: string | undefined) => {
     showCommand(name);
   });
 
 program
   .command("delete")
   .description("Remove env directory at ~/.claude-venv/envs/<name>")
-  .argument("<name>")
+  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
   .option("-y, --yes", "skip the confirmation prompt", false)
-  .action(async (name: string, options: { yes: boolean }) => {
+  .action(async (name: string | undefined, options: { yes: boolean }) => {
     await deleteCommand(name, { yes: options.yes });
+  });
+
+program
+  .command("activate")
+  .description("Spawn a subshell with <name> active (claude shim on PATH, $CLAUDE_VENV set)")
+  .argument("<name>")
+  .action(async (name: string) => {
+    const code = await activateCommand(name);
+    process.exit(code);
   });
 
 const account = program
@@ -108,43 +119,73 @@ const skill = program
 
 skill
   .command("add")
-  .description("Copy a skill into ~/.claude-venv/envs/<env>/skills/ and register it")
-  .argument("<env>")
-  .argument("<source>", "path to a skill dir OR id of a skill in ~/.claude/skills/")
-  .action((env: string, source: string) => {
+  .description("Copy a skill into the venv and register it (<env> defaults to $CLAUDE_VENV)")
+  .argument("[env]")
+  .argument("[source]", "path to a skill dir OR id of a skill in ~/.claude/skills/")
+  .action((a: string | undefined, b: string | undefined) => {
+    const [env, source] = b === undefined ? [undefined, a] : [a, b];
+    if (!source) {
+      throw new Error("skill add requires a <source> (path or id of a skill).");
+    }
     skillAddCommand(env, source);
   });
 
 skill
   .command("remove")
-  .description("Delete the venv-local copy and remove the id from the manifest")
-  .argument("<env>")
-  .argument("<id>")
-  .action((env: string, id: string) => {
+  .description("Delete the venv-local copy and remove the id (<env> defaults to $CLAUDE_VENV)")
+  .argument("[env]")
+  .argument("[id]")
+  .action((a: string | undefined, b: string | undefined) => {
+    const [env, id] = b === undefined ? [undefined, a] : [a, b];
+    if (!id) {
+      throw new Error("skill remove requires an <id>.");
+    }
     skillRemoveCommand(env, id);
   });
 
 skill
   .command("list")
-  .description("List skills registered in <env>, marking local vs global vs missing")
-  .argument("<env>")
-  .action((env: string) => {
+  .description("List skills registered in <env> (defaults to $CLAUDE_VENV), local vs global vs missing")
+  .argument("[env]")
+  .action((env: string | undefined) => {
     skillListCommand(env);
   });
 
 program
   .command("run")
-  .description("Build the overlay for <name> and exec claude with it")
-  .argument("<name>")
+  .description("Build the overlay for <name> and exec claude with it (the activate shim)")
+  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
   .option("--dry-run", "print the resolved command and overlay contents without exec", false)
   .allowUnknownOption(true)
   .helpOption(false)
-  .action(async (name: string, options: { dryRun: boolean }, cmd) => {
-    const passthrough = cmd.args.slice(1);
+  .action(async (name: string | undefined, options: { dryRun: boolean }, cmd) => {
+    const passthrough = name !== undefined ? cmd.args.slice(1) : cmd.args;
     const code = await runCommand(name, {
       dryRun: options.dryRun,
       passthrough,
     });
+    process.exit(code);
+  });
+
+program
+  .command("install")
+  .description("Run an installer in a sandbox and harvest its skills into <env>")
+  .argument("[env]", "env name (defaults to $CLAUDE_VENV); the installer command follows --")
+  .argument("[cmd...]", "installer command, e.g. -- npx --yes @scope/pkg install ...")
+  .allowUnknownOption(true)
+  .helpOption(false)
+  .action(async () => {
+    // Read raw argv so the `--` boundary is unambiguous: env is the first
+    // non-flag token before `--`; the installer command is everything after.
+    const argv = process.argv;
+    const installIdx = argv.indexOf("install");
+    const sep = argv.indexOf("--", installIdx + 1);
+    const preTokens = (
+      sep === -1 ? argv.slice(installIdx + 1) : argv.slice(installIdx + 1, sep)
+    ).filter((t) => !t.startsWith("-"));
+    const env = preTokens[0];
+    const cmd = sep === -1 ? [] : argv.slice(sep + 1);
+    const code = await installCommand(env, cmd);
     process.exit(code);
   });
 

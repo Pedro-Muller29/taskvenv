@@ -7,6 +7,7 @@ import { buildOverlay } from "../overlay.js";
 import { AccountError, getToken, loadAccounts } from "../accounts.js";
 import { listAccountConnectorsSync } from "../resolver.js";
 import { c, writeErr, writeOut } from "../ui.js";
+import { resolveEnvName } from "../env-name.js";
 
 export interface RunOptions {
   dryRun?: boolean;
@@ -14,9 +15,10 @@ export interface RunOptions {
 }
 
 export async function runCommand(
-  name: string,
+  nameArg: string | undefined,
   options: RunOptions,
 ): Promise<number> {
+  const name = resolveEnvName(nameArg);
   const manifestPath = envManifest(name);
   if (!existsSync(manifestPath)) {
     throw new Error(
@@ -35,32 +37,44 @@ export async function runCommand(
     ...options.passthrough,
   ];
 
+  // When run is invoked from inside an activated subshell, the token is already
+  // present as an inherited env var and must not be re-fetched or stripped.
+  const insideActivate =
+    process.env.CLAUDE_VENV === name &&
+    typeof process.env.CLAUDE_CODE_OAUTH_TOKEN === "string" &&
+    process.env.CLAUDE_CODE_OAUTH_TOKEN.length > 0;
+
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     CLAUDE_CONFIG_DIR: envOverlayDir(name),
     CLAUDE_VENV: name,
   };
-  // Strip any inherited token vars so the FD path is the single source of truth.
-  delete env.CLAUDE_CODE_OAUTH_TOKEN;
   delete env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR;
 
   let token: string | undefined;
-  if (manifest.auth) {
-    const meta = loadAccounts()[manifest.auth.account];
-    if (!meta) {
-      throw new Error(
-        `Env "${name}" references account "${manifest.auth.account}" which is not registered. ` +
-          `Run: claude-venv account add ${manifest.auth.account}`,
-      );
+  if (insideActivate) {
+    // Token is already inherited; leave it in env so it propagates to the child
+    // and skip the keychain/FD3 delivery path entirely.
+  } else {
+    // Strip any inherited token var so the FD path is the single source of truth.
+    delete env.CLAUDE_CODE_OAUTH_TOKEN;
+    if (manifest.auth) {
+      const meta = loadAccounts()[manifest.auth.account];
+      if (!meta) {
+        throw new Error(
+          `Env "${name}" references account "${manifest.auth.account}" which is not registered. ` +
+            `Run: claude-venv account add ${manifest.auth.account}`,
+        );
+      }
+      try {
+        token = getToken(manifest.auth.account);
+      } catch (err) {
+        if (err instanceof AccountError) throw new Error(err.message);
+        throw err;
+      }
+      // FD 3 in the child = stdio[3] from the parent. Child reads token from there.
+      env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR = "3";
     }
-    try {
-      token = getToken(manifest.auth.account);
-    } catch (err) {
-      if (err instanceof AccountError) throw new Error(err.message);
-      throw err;
-    }
-    // FD 3 in the child = stdio[3] from the parent. Child reads token from there.
-    env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR = "3";
   }
 
   if (options.dryRun) {

@@ -1,5 +1,7 @@
 # ADR-0001: Foundational architecture for claude-venv
 
+> **Update 2026-05-30**: The originally-planned direnv-style `activate`/`deactivate` (writing a `.claude-venv` marker in the cwd and editing `.vscode/settings.json`) was dropped in favor of subshell-spawn activation, aligned with Python venvs. `activate` now spawns a child `$SHELL` with the env preconfigured. IDE integration returns as a separate topic if demand appears. See [.specs/features/env-activation-and-skill-install/](../../.specs/features/env-activation-and-skill-install/).
+
 - **Status**: Accepted
 - **Date**: 2026-05-24
 - **Deciders**: Project author

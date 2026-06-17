@@ -1,11 +1,13 @@
-import { existsSync, writeFileSync } from "node:fs";
-import { envManifest } from "../paths.js";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { envLocalSkillDir, envManifest } from "../paths.js";
 import { loadManifest } from "../manifest.js";
 import { c, sym, writeOut } from "../ui.js";
 import { renderManifest } from "./init-manifest.js";
 import { configureInteractive } from "./configure.js";
+import { resolveEnvName } from "../env-name.js";
 
-export async function editCommand(name: string): Promise<void> {
+export async function editCommand(nameArg?: string): Promise<void> {
+  const name = resolveEnvName(nameArg);
   const manifestPath = envManifest(name);
   if (!existsSync(manifestPath)) {
     throw new Error(`Env "${name}" not found at ${manifestPath}`);
@@ -33,6 +35,11 @@ export async function editCommand(name: string): Promise<void> {
     },
     confirmLabel: "Save changes?",
   });
+
+  const removedIds = current.skills.filter((id) => !updated.skills.includes(id));
+  for (const id of removedIds) {
+    rmSync(envLocalSkillDir(name, id), { recursive: true, force: true });
+  }
 
   writeFileSync(manifestPath, renderManifest(updated));
   writeOut(`${sym.ok} Saved ${c.bold(name)} ${c.dim(`(${manifestPath})`)}`);
