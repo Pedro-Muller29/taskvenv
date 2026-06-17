@@ -1,6 +1,6 @@
-# ADR-0001: Foundational architecture for claude-venv
+# ADR-0001: Foundational architecture for taskvenv
 
-> **Update 2026-05-30**: The originally-planned direnv-style `activate`/`deactivate` (writing a `.claude-venv` marker in the cwd and editing `.vscode/settings.json`) was dropped in favor of subshell-spawn activation, aligned with Python venvs. `activate` now spawns a child `$SHELL` with the env preconfigured. IDE integration returns as a separate topic if demand appears. See [.specs/features/env-activation-and-skill-install/](../../.specs/features/env-activation-and-skill-install/).
+> **Update 2026-05-30**: The originally-planned direnv-style `activate`/`deactivate` (writing a `.taskvenv` marker in the cwd and editing `.vscode/settings.json`) was dropped in favor of subshell-spawn activation, aligned with Python venvs. `activate` now spawns a child `$SHELL` with the env preconfigured. IDE integration returns as a separate topic if demand appears. See [`.specs/features/env-activation-and-skill-install/`](https://github.com/pedromezacasamuller/taskvenv/tree/main/.specs/features/env-activation-and-skill-install).
 
 - **Status**: Accepted
 - **Date**: 2026-05-24
@@ -28,7 +28,7 @@ Constraints:
 ### Distribution
 
 - **Language**: TypeScript on Node 20+
-- **Package**: `claude-venv` on npm (fallback to `@claude-venv/cli` if unavailable)
+- **Package**: `taskvenv` on npm (fallback to `@taskvenv/cli` if unavailable)
 - **CLI framework**: [commander](https://github.com/tj/commander.js)
 - **YAML parser**: `yaml`
 
@@ -41,11 +41,11 @@ Two of Claude Code's existing override surfaces are combined, each used for what
 | **B** | `CLAUDE_CONFIG_DIR=<overlay>` | Skills directory + merged `settings.json` |
 | **A** | `--mcp-config <file> --strict-mcp-config` | MCP server scoping |
 
-`claude-venv run <env>` resolves to:
+`taskvenv run <env>` resolves to:
 
 ```bash
-CLAUDE_CONFIG_DIR=~/.claude-venv/envs/<env>/.claude \
-  claude --mcp-config ~/.claude-venv/envs/<env>/mcp.json \
+CLAUDE_CONFIG_DIR=~/.taskvenv/envs/<env>/.claude \
+  claude --mcp-config ~/.taskvenv/envs/<env>/mcp.json \
          --strict-mcp-config \
          [--bare if !inherit-bundled] \
          "$@"
@@ -53,7 +53,7 @@ CLAUDE_CONFIG_DIR=~/.claude-venv/envs/<env>/.claude \
 
 ### Overlay lifecycle
 
-The overlay directory (`~/.claude-venv/envs/<env>/.claude/`) is a **build artifact, not source of truth**. The source of truth is `env.yaml`.
+The overlay directory (`~/.taskvenv/envs/<env>/.claude/`) is a **build artifact, not source of truth**. The source of truth is `env.yaml`.
 
 On every `run`:
 
@@ -96,38 +96,38 @@ Scoping is **inclusion-based** (whitelist). Newly installed global assets do not
 
 | Surface | Mechanism | Activation artifact |
 |---|---|---|
-| Terminal | PATH shim → resolves env via (1) `CLAUDE_VENV` env var (2) `.claude-venv` marker walked up from cwd (3) passthrough | `.claude-venv` file at workspace root |
+| Terminal | PATH shim → resolves env via (1) `TASKVENV` env var (2) `.taskvenv` marker walked up from cwd (3) passthrough | `.taskvenv` file at workspace root |
 | VS Code | `claudeCode.environmentVariables` (carries `CLAUDE_CONFIG_DIR`) + `claudeCode.claudeProcessWrapper` (carries `--mcp-config`/`--strict-mcp-config` flags) | `.vscode/settings.json` |
 | JetBrains | Plugin's "Claude command" setting points at wrapper | Project-level IDE config (deferred — model verified, integration not built in v0) |
 
-The wrapper script lives at a **stable absolute path** (`~/.claude-venv/bin/wrapper`) because VS Code issue [#13022](https://github.com/anthropics/claude-code/issues/13022) does not perform variable substitution in `claudeProcessWrapper`. This path is independent of `npm install -g`'s bin shimming and is created by a post-install step.
+The wrapper script lives at a **stable absolute path** (`~/.taskvenv/bin/wrapper`) because VS Code issue [#13022](https://github.com/anthropics/claude-code/issues/13022) does not perform variable substitution in `claudeProcessWrapper`. This path is independent of `npm install -g`'s bin shimming and is created by a post-install step.
 
 ### v0 CLI surface
 
 ```
-claude-venv init <name>              # scaffold ~/.claude-venv/envs/<name>/env.yaml
-claude-venv list                     # list envs
-claude-venv show <name>              # display manifest + resolved surface
-claude-venv run <name> [-- ...args]  # build overlay, exec claude
-claude-venv activate <name>          # write integration artifacts in cwd
-claude-venv deactivate               # remove integration artifacts from cwd
-claude-venv add <kind> <id> -e <env> # kind ∈ {skill, mcp, plugin}; references global asset
-claude-venv remove <kind> <id> -e <env>
-claude-venv delete <name>            # remove env entirely
+taskvenv init <name>              # scaffold ~/.taskvenv/envs/<name>/env.yaml
+taskvenv list                     # list envs
+taskvenv show <name>              # display manifest + resolved surface
+taskvenv run <name> [-- ...args]  # build overlay, exec claude
+taskvenv activate <name>          # write integration artifacts in cwd
+taskvenv deactivate               # remove integration artifacts from cwd
+taskvenv add <kind> <id> -e <env> # kind ∈ {skill, mcp, plugin}; references global asset
+taskvenv remove <kind> <id> -e <env>
+taskvenv delete <name>            # remove env entirely
 ```
 
 Future commands (post-v0, signaled to keep CLI consistent):
 
-- `claude-venv install skill <pkg> --env <env>` — fetch a new skill globally and add it to the env in one step
-- `claude-venv clone <src> <dst>` — duplicate an env
-- `claude-venv export <env>` / `claude-venv import <file>` — share envs across machines
+- `taskvenv install skill <pkg> --env <env>` — fetch a new skill globally and add it to the env in one step
+- `taskvenv clone <src> <dst>` — duplicate an env
+- `taskvenv export <env>` / `taskvenv import <file>` — share envs across machines
 
 ## Consequences
 
 ### Positive
 
 - Each env is fully isolated; arbitrary concurrency across VS Code windows and terminals
-- No mutation of global `~/.claude/` — uninstalling `claude-venv` leaves user config untouched
+- No mutation of global `~/.claude/` — uninstalling `taskvenv` leaves user config untouched
 - Symlink-based skill resolution: zero staleness, fail-fast on missing references, negligible disk cost
 - Multi-surface integration through a single overlay artifact — terminal, VS Code, and JetBrains all converge on the same env definition
 - Manifest is plain YAML — version-controllable, hand-editable, AI-readable
@@ -142,7 +142,7 @@ Future commands (post-v0, signaled to keep CLI consistent):
 
 - Upstream Claude Code could change `CLAUDE_CONFIG_DIR` resolution semantics or remove `claudeProcessWrapper`; mitigation is to track the official docs and keep the wrapper logic small enough to adapt
 - JetBrains integration is unverified empirically; deferred from v0 with explicit doc note
-- npm package name `claude-venv` availability is unconfirmed at ADR time
+- npm package name `taskvenv` availability is unconfirmed at ADR time
 
 ## Alternatives considered
 

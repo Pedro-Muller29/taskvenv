@@ -1,0 +1,76 @@
+/**
+ * taskvenv — Editorial / Swiss design tokens.
+ * Paper · ink · one vermillion accent. The "lit subset" is the only color.
+ */
+
+:root {
+  --paper: #f4f0e6;
+  --paper-raise: #fbf8f0;
+  --paper-sink: #ece5d5;
+  --ink: #1a1712;
+  --ink-soft: #524c41;
+  --ink-faint: #8b8473;
+  --hairline: #ddd5c4;
+  --hairline-strong: #cabfa8;
+  --accent: #e2380f;
+  --accent-2: #c22f0c;
+  --accent-soft: rgba(226, 56, 15, 0.1);
+  --paper-on-accent: #fcf8ef;
+
+  --font-display: "Bricolage Grotesque", "Hanken Grotesk Variable", sans-serif;
+  --font-body: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.dark {
+  --paper: #16130d;
+  --paper-raise: #1f1b13;
+  --paper-sink: #100d08;
+  --ink: #f0eadc;
+  --ink-soft: #b0a893;
+  --ink-faint: #6a6354;
+  --hairline: #322c21;
+  --hairline-strong: #443d2e;
+  --accent: #ff552e;
+  --accent-2: #ff7a59;
+  --accent-soft: rgba(255, 85, 46, 0.14);
+  --paper-on-accent: #16130d;
+}
+
+/* ── Map onto VitePress default-theme variables ───────────────────────── */
+:root {
+  --vp-c-bg: var(--paper);
+  --vp-c-bg-alt: var(--paper-sink);
+  --vp-c-bg-elv: var(--paper-raise);
+  --vp-c-bg-soft: var(--paper-raise);
+
+  --vp-c-text-1: var(--ink);
+  --vp-c-text-2: var(--ink-soft);
+  --vp-c-text-3: var(--ink-faint);
+
+  --vp-c-divider: var(--hairline);
+  --vp-c-border: var(--hairline);
+  --vp-c-gutter: var(--hairline);
+
+  --vp-c-brand-1: var(--accent);
+  --vp-c-brand-2: var(--accent-2);
+  --vp-c-brand-3: var(--accent);
+  --vp-c-brand-soft: var(--accent-soft);
+
+  --vp-button-brand-bg: var(--accent);
+  --vp-button-brand-hover-bg: var(--accent-2);
+  --vp-button-brand-active-bg: var(--accent-2);
+  --vp-button-brand-text: var(--paper-on-accent);
+  --vp-button-brand-hover-text: var(--paper-on-accent);
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-border: transparent;
+
+  --vp-font-family-base: var(--font-body);
+  --vp-font-family-mono: var(--font-mono);
+
+  --vp-code-block-bg: var(--paper-sink);
+  --vp-c-bg-alt: var(--paper-sink);
+
+  --vp-nav-logo-height: 26px;
+  --vp-layout-max-width: 1240px;
+}

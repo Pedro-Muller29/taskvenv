@@ -13,7 +13,7 @@ interface EnvSummary {
 export function listCommand(): void {
   if (!existsSync(VENV_ENVS_DIR)) {
     writeOut(
-      `${c.dim("no envs yet.")} create one with: ${c.cyan("claude-venv init <name>")}`,
+      `${c.dim("no envs yet.")} create one with: ${c.cyan("taskvenv init <name>")}`,
     );
     return;
   }
@@ -21,7 +21,7 @@ export function listCommand(): void {
   const envs = enumerateEnvs();
   if (envs.length === 0) {
     writeOut(
-      `${c.dim("no envs under ~/.claude-venv/envs/.")} create one with: ${c.cyan("claude-venv init <name>")}`,
+      `${c.dim("no envs under ~/.taskvenv/envs/.")} create one with: ${c.cyan("taskvenv init <name>")}`,
     );
     return;
   }

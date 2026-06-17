@@ -67,7 +67,7 @@ function writeUserStateFile(manifest: Manifest, overlayDir: string): void {
   if (!account) {
     throw new Error(
       `Manifest references account "${manifest.auth.account}" which is not registered. ` +
-        `Run: claude-venv account add ${manifest.auth.account}`,
+        `Run: taskvenv account add ${manifest.auth.account}`,
     );
   }
   const global = JSON.parse(readFileSync(CLAUDE_USER_CONFIG, "utf8"));

@@ -11,7 +11,7 @@ export interface Manifest {
   mcps: string[];
   /** Frozen values from ~/.claude/settings.json captured at edit time. */
   settingsSnapshot: Record<string, unknown>;
-  /** Optional binding to a registered claude-venv account. */
+  /** Optional binding to a registered taskvenv account. */
   auth?: { account: string };
 }
 

@@ -1,6 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { VENV_KEYCHAIN_SERVICE } from "../paths.js";
+import { LEGACY_KEYCHAIN_SERVICE, VENV_KEYCHAIN_SERVICE } from "../paths.js";
 import { type Keychain, KeychainError } from "./types.js";
+
+function lookupSecret(service: string, account: string): string | null {
+  const result = spawnSync(
+    "secret-tool",
+    ["lookup", "service", service, "account", account],
+    { encoding: "utf8" },
+  );
+  if (result.status !== 0 || !result.stdout) return null;
+  // secret-tool lookup outputs the value with no trailing newline; trim defensively.
+  return result.stdout.replace(/\n$/, "");
+}
 
 // Linux: libsecret via `secret-tool`. Requires `libsecret-tools` package:
 //   Debian/Ubuntu:  apt install libsecret-tools
@@ -20,7 +31,7 @@ export const linuxKeychain: Keychain = {
       [
         "store",
         "--label",
-        `claude-venv token: ${account}`,
+        `taskvenv token: ${account}`,
         "service",
         VENV_KEYCHAIN_SERVICE,
         "account",
@@ -38,16 +49,21 @@ export const linuxKeychain: Keychain = {
 
   retrieve(account) {
     ensureSecretToolAvailable();
-    const result = spawnSync(
-      "secret-tool",
-      ["lookup", "service", VENV_KEYCHAIN_SERVICE, "account", account],
-      { encoding: "utf8" },
-    );
-    if (result.status !== 0 || !result.stdout) {
-      throw new KeychainError(`No keychain entry for account "${account}".`);
+    const current = lookupSecret(VENV_KEYCHAIN_SERVICE, account);
+    if (current !== null) return current;
+
+    // Lazy, self-healing migration from the pre-rename service name.
+    const legacy = lookupSecret(LEGACY_KEYCHAIN_SERVICE, account);
+    if (legacy !== null) {
+      this.store(account, legacy);
+      spawnSync(
+        "secret-tool",
+        ["clear", "service", LEGACY_KEYCHAIN_SERVICE, "account", account],
+        { stdio: "ignore" },
+      );
+      return legacy;
     }
-    // secret-tool lookup outputs the value with no trailing newline; trim defensively.
-    return result.stdout.replace(/\n$/, "");
+    throw new KeychainError(`No keychain entry for account "${account}".`);
   },
 
   delete(account) {
@@ -83,7 +99,7 @@ function ensureSecretToolAvailable(): void {
   if (isSecretToolAvailable()) return;
   throw new KeychainError(
     "secret-tool not found. Install with: apt install libsecret-tools  " +
-      "(or your distro's libsecret package). claude-venv uses libsecret to store " +
+      "(or your distro's libsecret package). taskvenv uses libsecret to store " +
       "tokens; without it, accounts can't be persisted on Linux.",
   );
 }

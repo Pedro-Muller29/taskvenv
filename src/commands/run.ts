@@ -22,7 +22,7 @@ export async function runCommand(
   const manifestPath = envManifest(name);
   if (!existsSync(manifestPath)) {
     throw new Error(
-      `Env "${name}" not found. Create it with: claude-venv init ${name}`,
+      `Env "${name}" not found. Create it with: taskvenv init ${name}`,
     );
   }
 
@@ -40,14 +40,14 @@ export async function runCommand(
   // When run is invoked from inside an activated subshell, the token is already
   // present as an inherited env var and must not be re-fetched or stripped.
   const insideActivate =
-    process.env.CLAUDE_VENV === name &&
+    process.env.TASKVENV === name &&
     typeof process.env.CLAUDE_CODE_OAUTH_TOKEN === "string" &&
     process.env.CLAUDE_CODE_OAUTH_TOKEN.length > 0;
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     CLAUDE_CONFIG_DIR: envOverlayDir(name),
-    CLAUDE_VENV: name,
+    TASKVENV: name,
   };
   delete env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR;
 
@@ -63,7 +63,7 @@ export async function runCommand(
       if (!meta) {
         throw new Error(
           `Env "${name}" references account "${manifest.auth.account}" which is not registered. ` +
-            `Run: claude-venv account add ${manifest.auth.account}`,
+            `Run: taskvenv account add ${manifest.auth.account}`,
         );
       }
       try {

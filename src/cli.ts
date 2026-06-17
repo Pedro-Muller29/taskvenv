@@ -19,18 +19,23 @@ import {
   skillListCommand,
   skillRemoveCommand,
 } from "./commands/skill.js";
+import { migrateVenvHome } from "./migrate.js";
 import { writeErr } from "./ui.js";
+
+// Move an existing install from the pre-rename data home before any command
+// touches the filesystem. No-op on fresh installs.
+migrateVenvHome();
 
 const program = new Command();
 
 program
-  .name("claude-venv")
+  .name("taskvenv")
   .description("Composable, scoped task-mode environments for Claude Code")
   .version("0.1.0");
 
 program
   .command("init")
-  .description("Scaffold a new env manifest at ~/.claude-venv/envs/<name>/env.yaml")
+  .description("Scaffold a new env manifest at ~/.taskvenv/envs/<name>/env.yaml")
   .argument("<name>")
   .option("--bare", "skip interactive selection and write an empty commented template", false)
   .action(async (name: string, options: { bare: boolean }) => {
@@ -39,7 +44,7 @@ program
 
 program
   .command("list")
-  .description("List all envs under ~/.claude-venv/envs/")
+  .description("List all envs under ~/.taskvenv/envs/")
   .action(() => {
     listCommand();
   });
@@ -47,7 +52,7 @@ program
 program
   .command("edit")
   .description("Reopen the interactive wizard to modify an existing env")
-  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
+  .argument("[name]", "env name (defaults to $TASKVENV inside an activated subshell)")
   .action(async (name: string | undefined) => {
     await editCommand(name);
   });
@@ -55,15 +60,15 @@ program
 program
   .command("show")
   .description("Print manifest and resolved skills/plugins/mcps for <name>")
-  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
+  .argument("[name]", "env name (defaults to $TASKVENV inside an activated subshell)")
   .action((name: string | undefined) => {
     showCommand(name);
   });
 
 program
   .command("delete")
-  .description("Remove env directory at ~/.claude-venv/envs/<name>")
-  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
+  .description("Remove env directory at ~/.taskvenv/envs/<name>")
+  .argument("[name]", "env name (defaults to $TASKVENV inside an activated subshell)")
   .option("-y, --yes", "skip the confirmation prompt", false)
   .action(async (name: string | undefined, options: { yes: boolean }) => {
     await deleteCommand(name, { yes: options.yes });
@@ -71,7 +76,7 @@ program
 
 program
   .command("activate")
-  .description("Spawn a subshell with <name> active (claude shim on PATH, $CLAUDE_VENV set)")
+  .description("Spawn a subshell with <name> active (claude shim on PATH, $TASKVENV set)")
   .argument("<name>")
   .action(async (name: string) => {
     const code = await activateCommand(name);
@@ -119,7 +124,7 @@ const skill = program
 
 skill
   .command("add")
-  .description("Copy a skill into the venv and register it (<env> defaults to $CLAUDE_VENV)")
+  .description("Copy a skill into the venv and register it (<env> defaults to $TASKVENV)")
   .argument("[env]")
   .argument("[source]", "path to a skill dir OR id of a skill in ~/.claude/skills/")
   .action((a: string | undefined, b: string | undefined) => {
@@ -132,7 +137,7 @@ skill
 
 skill
   .command("remove")
-  .description("Delete the venv-local copy and remove the id (<env> defaults to $CLAUDE_VENV)")
+  .description("Delete the venv-local copy and remove the id (<env> defaults to $TASKVENV)")
   .argument("[env]")
   .argument("[id]")
   .action((a: string | undefined, b: string | undefined) => {
@@ -145,7 +150,7 @@ skill
 
 skill
   .command("list")
-  .description("List skills registered in <env> (defaults to $CLAUDE_VENV), local vs global vs missing")
+  .description("List skills registered in <env> (defaults to $TASKVENV), local vs global vs missing")
   .argument("[env]")
   .action((env: string | undefined) => {
     skillListCommand(env);
@@ -154,7 +159,7 @@ skill
 program
   .command("run")
   .description("Build the overlay for <name> and exec claude with it (the activate shim)")
-  .argument("[name]", "env name (defaults to $CLAUDE_VENV inside an activated subshell)")
+  .argument("[name]", "env name (defaults to $TASKVENV inside an activated subshell)")
   .option("--dry-run", "print the resolved command and overlay contents without exec", false)
   .allowUnknownOption(true)
   .helpOption(false)
@@ -170,7 +175,7 @@ program
 program
   .command("install")
   .description("Run an installer in a sandbox and harvest its skills into <env>")
-  .argument("[env]", "env name (defaults to $CLAUDE_VENV); the installer command follows --")
+  .argument("[env]", "env name (defaults to $TASKVENV); the installer command follows --")
   .argument("[cmd...]", "installer command, e.g. -- npx --yes @scope/pkg install ...")
   .allowUnknownOption(true)
   .helpOption(false)

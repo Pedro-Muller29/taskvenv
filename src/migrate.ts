@@ -8,8 +8,20 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { envDir, envLocalSkillsDir } from "./paths.js";
-import { writeErr } from "./ui.js";
+import { LEGACY_VENV_HOME, VENV_HOME, envDir, envLocalSkillsDir } from "./paths.js";
+import { writeErr, writeInfo } from "./ui.js";
+
+/**
+ * One-time migration of the data home from the pre-rename location
+ * (`~/.claude-venv`) to the current one (`~/.taskvenv`). Must run before any
+ * env path is read. Idempotent: a no-op once `~/.taskvenv` exists or when
+ * there is no legacy dir (fresh install).
+ */
+export function migrateVenvHome(): void {
+  if (existsSync(VENV_HOME) || !existsSync(LEGACY_VENV_HOME)) return;
+  renameSync(LEGACY_VENV_HOME, VENV_HOME);
+  writeInfo("migrated data home: ~/.claude-venv → ~/.taskvenv");
+}
 
 /**
  * Lazily migrate skills from the pre-refactor location

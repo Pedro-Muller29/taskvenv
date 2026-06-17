@@ -47,7 +47,7 @@ export function getToken(name: string): string {
   } catch (err) {
     if (err instanceof KeychainError) {
       throw new AccountError(
-        `${err.message} Run: claude-venv account add ${name}`,
+        `${err.message} Run: taskvenv account add ${name}`,
       );
     }
     throw err;

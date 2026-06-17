@@ -134,7 +134,7 @@ function requireEnv(envName: string): string {
   const manifestPath = envManifest(envName);
   if (!existsSync(manifestPath)) {
     throw new Error(
-      `Env "${envName}" not found. Create it with: claude-venv init ${envName}`,
+      `Env "${envName}" not found. Create it with: taskvenv init ${envName}`,
     );
   }
   return manifestPath;

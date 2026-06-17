@@ -14,10 +14,15 @@ export const CLAUDE_INSTALLED_PLUGINS = join(
   "installed_plugins.json",
 );
 
-export const VENV_HOME = join(HOME, ".claude-venv");
+export const VENV_HOME = join(HOME, ".taskvenv");
 export const VENV_ENVS_DIR = join(VENV_HOME, "envs");
 export const VENV_ACCOUNTS_FILE = join(VENV_HOME, "accounts.json");
-export const VENV_KEYCHAIN_SERVICE = "claude-venv-token";
+export const VENV_KEYCHAIN_SERVICE = "taskvenv-token";
+
+// Pre-rename locations (claude-venv → taskvenv), kept only for one-time,
+// self-healing migration of existing installs. See migrate.ts / keychain/*.
+export const LEGACY_VENV_HOME = join(HOME, ".claude-venv");
+export const LEGACY_KEYCHAIN_SERVICE = "claude-venv-token";
 
 export function envDir(name: string): string {
   return join(VENV_ENVS_DIR, name);

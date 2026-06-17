@@ -27,18 +27,18 @@ export async function installCommand(
   const manifestPath = envManifest(envName);
   if (!existsSync(manifestPath)) {
     throw new Error(
-      `Env "${envName}" not found. Create it with: claude-venv init ${envName}`,
+      `Env "${envName}" not found. Create it with: taskvenv init ${envName}`,
     );
   }
   migrateSkillsLayout(envName);
   if (cmd.length === 0) {
     throw new Error(
-      `No installer command given. Usage: claude-venv install [<env>] -- <command...>`,
+      `No installer command given. Usage: taskvenv install [<env>] -- <command...>`,
     );
   }
 
-  const sandboxDir = mkdtempSync(join(tmpdir(), "claude-venv-install-"));
-  const sandboxHome = mkdtempSync(join(tmpdir(), "claude-venv-instHome-"));
+  const sandboxDir = mkdtempSync(join(tmpdir(), "taskvenv-install-"));
+  const sandboxHome = mkdtempSync(join(tmpdir(), "taskvenv-instHome-"));
   try {
     const exitCode = await runInstaller(cmd, sandboxDir, sandboxHome);
     if (exitCode !== 0) {
@@ -76,7 +76,7 @@ function runInstaller(
   sandboxHome: string,
 ): Promise<number> {
   const env: NodeJS.ProcessEnv = { ...process.env, HOME: sandboxHome };
-  delete env.CLAUDE_VENV;
+  delete env.TASKVENV;
   delete env.CLAUDE_CODE_OAUTH_TOKEN;
   delete env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR;
   return new Promise<number>((resolve) => {

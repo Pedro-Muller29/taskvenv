@@ -66,7 +66,7 @@ export function resolveSkill(id: string, envName?: string): ResolvedSkill {
   throw new Error(
     `Skill "${id}" not found at ${globalPath}${localHint}. ` +
       `Standalone skills live in ~/.claude/skills/ or, when installed per-venv, ` +
-      `in ~/.claude-venv/envs/<name>/skills/. ` +
+      `in ~/.taskvenv/envs/<name>/skills/. ` +
       `If "${id}" is a plugin skill (e.g. "claude-md-management:claude-md-improver"), ` +
       `enable its plugin under "plugins:" instead.`,
   );

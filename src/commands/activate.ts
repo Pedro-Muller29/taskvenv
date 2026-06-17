@@ -20,7 +20,7 @@ function composeShellInvocation(shell: string, name: string): ShellInvocation {
   const noop = (): void => {};
   switch (basename(shell)) {
     case "bash": {
-      const tmp = mkdtempSync(join(tmpdir(), "claude-venv-rc-"));
+      const tmp = mkdtempSync(join(tmpdir(), "taskvenv-rc-"));
       const rc = join(tmp, "rc");
       writeFileSync(rc, `source ~/.bashrc 2>/dev/null\nPS1="(${name}) $PS1"\n`);
       return {
@@ -31,7 +31,7 @@ function composeShellInvocation(shell: string, name: string): ShellInvocation {
       };
     }
     case "zsh": {
-      const tmp = mkdtempSync(join(tmpdir(), "claude-venv-rc-"));
+      const tmp = mkdtempSync(join(tmpdir(), "taskvenv-rc-"));
       writeFileSync(
         join(tmp, ".zshrc"),
         `[ -f "$REAL_ZDOTDIR/.zshrc" ] && source "$REAL_ZDOTDIR/.zshrc"\nPROMPT="(${name}) ${"${PROMPT}"}"\n`,
@@ -63,7 +63,7 @@ function composeShellInvocation(shell: string, name: string): ShellInvocation {
 }
 
 export async function activateCommand(name: string): Promise<number> {
-  const existing = process.env.CLAUDE_VENV;
+  const existing = process.env.TASKVENV;
   if (existing) {
     throw new Error(
       `Already activated as "${existing}". Run "exit" first, then activate "${name}".`,
@@ -73,7 +73,7 @@ export async function activateCommand(name: string): Promise<number> {
   const manifestPath = envManifest(name);
   if (!existsSync(manifestPath)) {
     throw new Error(
-      `Env "${name}" not found. Create it with: claude-venv init ${name}`,
+      `Env "${name}" not found. Create it with: taskvenv init ${name}`,
     );
   }
 
@@ -93,7 +93,7 @@ export async function activateCommand(name: string): Promise<number> {
     if (!meta) {
       throw new Error(
         `Env "${name}" references account "${manifest.auth.account}" which is not registered. ` +
-          `Run: claude-venv account add ${manifest.auth.account}`,
+          `Run: taskvenv account add ${manifest.auth.account}`,
       );
     }
     try {
@@ -109,7 +109,7 @@ export async function activateCommand(name: string): Promise<number> {
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    CLAUDE_VENV: name,
+    TASKVENV: name,
     CLAUDE_CONFIG_DIR: envOverlayDir(name),
     PATH: `${envBinDir(name)}:${process.env.PATH ?? ""}`,
     VIRTUAL_ENV: envDir(name),

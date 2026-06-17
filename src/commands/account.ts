@@ -49,15 +49,15 @@ export async function accountAddCommand(name: string): Promise<void> {
   }
   loader.stop(`Validated: ${meta.email} (${meta.orgName}, ${meta.subscriptionType})`);
   writeOut(`${sym.ok} Account ${c.bold(name)} stored.`);
-  writeOut(`  ${c.dim("keychain:")} service=claude-venv-token, account=${name}`);
-  writeOut(`  ${c.dim("registry:")} ~/.claude-venv/accounts.json`);
+  writeOut(`  ${c.dim("keychain:")} service=taskvenv-token, account=${name}`);
+  writeOut(`  ${c.dim("registry:")} ~/.taskvenv/accounts.json`);
 }
 
 export function accountListCommand(): void {
   const accounts = loadAccounts();
   const entries = Object.entries(accounts);
   if (entries.length === 0) {
-    writeOut(c.dim("No accounts registered. Add one with: claude-venv account add <name>"));
+    writeOut(c.dim("No accounts registered. Add one with: taskvenv account add <name>"));
     return;
   }
   const maxName = Math.max(...entries.map(([n]) => n.length), 8);

@@ -1,0 +1,211 @@
+/**
+ * taskvenv — editorial restyle of the VitePress doc layout.
+ * Hairlines, grotesk display type, mono labels, one vermillion accent.
+ */
+
+/* ── Atmosphere: a faint paper grain over everything ──────────────────── */
+body {
+  background-color: var(--paper);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--paper-on-accent);
+}
+
+/* ── Typography ───────────────────────────────────────────────────────── */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4,
+.vp-doc h5 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  color: var(--ink);
+}
+.vp-doc h1 {
+  font-size: clamp(2rem, 1.4rem + 2vw, 2.7rem);
+  line-height: 1.04;
+  margin-bottom: 1.2rem;
+}
+.vp-doc h2 {
+  margin-top: 3.2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--hairline);
+  font-size: 1.55rem;
+  line-height: 1.15;
+}
+.vp-doc h3 {
+  margin-top: 2.2rem;
+  font-size: 1.18rem;
+}
+.vp-doc p,
+.vp-doc li {
+  font-size: 1rem;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+.vp-doc strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Links: accent, deliberate underline */
+.vp-doc a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--accent-soft);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+.vp-doc a:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* ── Code ─────────────────────────────────────────────────────────────── */
+.vp-doc :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background: var(--paper-raise);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 0.12em 0.4em;
+  color: var(--ink);
+}
+.vp-doc div[class*="language-"] {
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--vp-code-block-bg);
+}
+.vp-doc [class*="language-"] code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+}
+.vp-doc [class*="language-"] > span.lang,
+.vp-doc .vp-code-group .tabs label {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────── */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  font-size: 0.92rem;
+}
+.vp-doc th {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  background: transparent;
+  border-bottom: 1.5px solid var(--ink);
+}
+.vp-doc tr {
+  background: transparent;
+  border-top: 1px solid var(--hairline);
+}
+
+/* ── Callouts ─────────────────────────────────────────────────────────── */
+.vp-doc .custom-block {
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--ink-faint);
+  border-radius: 0 6px 6px 0;
+  background: var(--paper-raise);
+}
+.vp-doc .custom-block.tip,
+.vp-doc .custom-block.important {
+  border-left-color: var(--accent);
+}
+.vp-doc .custom-block.warning {
+  border-left-color: #b78400;
+}
+.vp-doc .custom-block.danger {
+  border-left-color: var(--accent);
+}
+.vp-doc .custom-block-title {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.vp-doc .custom-block a {
+  color: inherit;
+}
+
+/* ── Buttons: squared, mono — Swiss ──────────────────────────────────── */
+.VPButton {
+  border-radius: 2px !important;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+.VPButton.alt {
+  background: transparent;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+.VPButton.alt:hover {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+/* ── Nav bar ──────────────────────────────────────────────────────────── */
+.VPNavBar:not(.home) {
+  border-bottom: 1px solid var(--hairline);
+}
+.VPNavBar .VPNavBarTitle .text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.18rem;
+  letter-spacing: -0.01em;
+}
+.VPNavBarMenuLink,
+.VPNavBarMenuGroup .text {
+  font-size: 0.86rem;
+}
+
+/* ── Sidebar: mono section labels ─────────────────────────────────────── */
+.VPSidebarItem.level-0 > .item > .text {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 0.73rem !important;
+  color: var(--ink-faint);
+}
+.VPSidebarItem.level-1 .link .text {
+  font-size: 0.92rem;
+}
+
+/* ── Right outline + footer ───────────────────────────────────────────── */
+.VPDocAsideOutline .outline-title {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 0.72rem;
+}
+.VPFooter {
+  border-top: 1px solid var(--hairline);
+}
+.VPFooter .message,
+.VPFooter .copyright {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}

@@ -1,34 +1,49 @@
-# claude-venv
+<p align="center">
+  <img src="docs/public/logo.svg" width="120" alt="taskvenv" />
+</p>
 
-Composable, scoped task-mode environments for Claude Code.
+<h1 align="center">taskvenv</h1>
 
-See [docs/adr/0001-foundational-architecture.md](docs/adr/0001-foundational-architecture.md) for the design rationale.
+<p align="center"><b>Virtualenvs for your coding agent.</b><br/>
+Composable, scoped, task-mode environments for Claude Code.</p>
+
+<p align="center">
+  📖 <b><a href="https://pedromezacasamuller.github.io/taskvenv/">Documentation</a></b> ·
+  <a href="https://pedromezacasamuller.github.io/taskvenv/guide/">Guide</a> ·
+  <a href="https://pedromezacasamuller.github.io/taskvenv/reference/cli">CLI reference</a> ·
+  <a href="https://pedromezacasamuller.github.io/taskvenv/concepts/why">Why taskvenv</a>
+</p>
+
+---
+
+The docs site is built with VitePress and lives in [`docs/`](docs/) (`npm run docs:dev`).
+For the design rationale, see [ADR 0001](docs/adr/0001-foundational-architecture.md).
 
 ## Commands
 
 ```
-claude-venv init <name>                Create env interactively via wizard
+taskvenv init <name>                Create env interactively via wizard
                                          --bare     skip the wizard, write a commented template
-claude-venv edit [<name>]              Reopen the wizard to modify an existing env
-claude-venv list                       List all envs
-claude-venv activate <name>            Spawn a subshell with the env active
-claude-venv show [<name>]              Print manifest and resolved skills/plugins/mcps
-claude-venv run [<name>] [-- ...args]  Build the overlay and exec claude (the activate shim)
+taskvenv edit [<name>]              Reopen the wizard to modify an existing env
+taskvenv list                       List all envs
+taskvenv activate <name>            Spawn a subshell with the env active
+taskvenv show [<name>]              Print manifest and resolved skills/plugins/mcps
+taskvenv run [<name>] [-- ...args]  Build the overlay and exec claude (the activate shim)
                                          --dry-run  print resolved command without exec
-claude-venv install [<name>] -- <cmd>  Run an installer, harvest its skills into the env
-claude-venv skill add [<name>] <id>    Add a skill to the env's local store
-claude-venv skill remove [<name>] <id> Remove a local skill from the env
-claude-venv skill list [<name>]        List the env's local skills
-claude-venv delete [<name>]            Remove env directory entirely
+taskvenv install [<name>] -- <cmd>  Run an installer, harvest its skills into the env
+taskvenv skill add [<name>] <id>    Add a skill to the env's local store
+taskvenv skill remove [<name>] <id> Remove a local skill from the env
+taskvenv skill list [<name>]        List the env's local skills
+taskvenv delete [<name>]            Remove env directory entirely
                                          -y, --yes  skip confirmation prompt
-claude-venv account add <name>         Register a Claude Max account (paste a setup-token)
-claude-venv account list               List registered accounts
-claude-venv account remove <name>      Remove an account (keychain + registry)
-claude-venv account refresh <name>     Re-validate the stored token
+taskvenv account add <name>         Register a Claude Max account (paste a setup-token)
+taskvenv account list               List registered accounts
+taskvenv account remove <name>      Remove an account (keychain + registry)
+taskvenv account refresh <name>     Re-validate the stored token
 ```
 
 The `<name>` argument is **optional** for every subcommand run from inside an
-activated subshell — it defaults to `$CLAUDE_VENV` (the active env). Outside an
+activated subshell — it defaults to `$TASKVENV` (the active env). Outside an
 activated subshell it is required.
 
 ## Activate
@@ -37,9 +52,9 @@ activated subshell it is required.
 `$SHELL` with the env "active" and drops you into the env directory:
 
 ```
-$ claude-venv activate dev
+$ taskvenv activate dev
 (dev) $ claude                     # plain `claude` runs the dev overlay
-(dev) $ claude-venv show           # no <env> needed — defaults to $CLAUDE_VENV
+(dev) $ taskvenv show           # no <env> needed — defaults to $TASKVENV
 (dev) $ npx --yes @tech-leads-club/agent-skills install -s tlc-spec-driven -a claude-code
 (dev) $ exit                       # leave the subshell
 $
@@ -47,9 +62,9 @@ $
 
 Inside the subshell:
 
-- `$CLAUDE_VENV` is set to `dev`, and the prompt is prefixed with `(dev)`.
+- `$TASKVENV` is set to `dev`, and the prompt is prefixed with `(dev)`.
 - A `claude` shim is first on `PATH`, so a bare `claude` transparently runs the
-  env's overlay via `claude-venv run` — you don't have to type `run`.
+  env's overlay via `taskvenv run` — you don't have to type `run`.
 - The cwd is the env directory, so a local installer that writes to
   `./.claude/skills/...` lands directly in the env (see [Install](#install)).
 - The `<env>` argument is optional for every subcommand; it defaults to the
@@ -64,7 +79,7 @@ harvests whatever it dropped under `.claude/skills/*` into the env's local
 skill store and registers it in the manifest:
 
 ```
-$ claude-venv install dev -- npx --yes @tech-leads-club/agent-skills install -s tlc-spec-driven -a claude-code
+$ taskvenv install dev -- npx --yes @tech-leads-club/agent-skills install -s tlc-spec-driven -a claude-code
 ```
 
 Everything after `--` is the installer command, run verbatim. If the installer
@@ -74,12 +89,12 @@ manifest.
 The env can be named explicitly, or omitted inside an activated subshell:
 
 ```
-$ claude-venv install dev -- npx ...        # explicit env
-(dev) $ claude-venv install -- npx ...      # inside activate, defaults to $CLAUDE_VENV
+$ taskvenv install dev -- npx ...        # explicit env
+(dev) $ taskvenv install -- npx ...      # inside activate, defaults to $TASKVENV
 ```
 
 Venv-local skills live under `<envdir>/.claude/skills/<id>` (unified with the
-overlay). Manage them directly with `claude-venv skill add|remove|list`.
+overlay). Manage them directly with `taskvenv skill add|remove|list`.
 
 ## Run (lower-level primitive)
 
@@ -90,8 +105,8 @@ use — scripts, CI, or piping a prompt — where you don't want a persistent
 subshell:
 
 ```
-$ claude-venv run dev -- -p "summarize the diff"   # one-shot, no subshell
-$ claude-venv run dev --dry-run                     # print resolved command, don't exec
+$ taskvenv run dev -- -p "summarize the diff"   # one-shot, no subshell
+$ taskvenv run dev --dry-run                     # print resolved command, don't exec
 ```
 
 Everything after `--` is forwarded to `claude`. Inside an activated subshell the
@@ -99,13 +114,13 @@ Everything after `--` is forwarded to `claude`. Inside an activated subshell the
 
 ## Accounts (multi-account Claude Max)
 
-The Claude CLI keychain holds **one** OAuth token per macOS user — so it can only be signed into one account at a time. `claude-venv account` works around that by storing **long-lived tokens** (from `claude setup-token`) in the macOS keychain under a namespaced service (`claude-venv-token`) keyed by account name. Each venv can then bind to an account; `run` exports `CLAUDE_CODE_OAUTH_TOKEN` so the spawned `claude` uses that account instead of the global keychain.
+The Claude CLI keychain holds **one** OAuth token per macOS user — so it can only be signed into one account at a time. `taskvenv account` works around that by storing **long-lived tokens** (from `claude setup-token`) in the macOS keychain under a namespaced service (`taskvenv-token`) keyed by account name. Each venv can then bind to an account; `run` exports `CLAUDE_CODE_OAUTH_TOKEN` so the spawned `claude` uses that account instead of the global keychain.
 
 ```
 $ claude setup-token                       # in a fresh terminal, browser OAuth
-$ claude-venv account add work             # paste the token
-$ claude-venv init my-work-env             # wizard asks which account to bind
-$ claude-venv activate my-work-env         # subshell; bare `claude` uses the work token
+$ taskvenv account add work             # paste the token
+$ taskvenv init my-work-env             # wizard asks which account to bind
+$ taskvenv activate my-work-env         # subshell; bare `claude` uses the work token
 ```
 
 Tokens never touch `env.yaml`. The manifest just references the account by name:
@@ -118,10 +133,10 @@ auth:
 ### Token handling
 
 - **Storage backend** (chosen by platform at runtime, see `src/keychain/`):
-  - **macOS** → `security` CLI under service `claude-venv-token`, account `<name>`. Built-in, no install. Brief argv exposure on writes (see below).
+  - **macOS** → `security` CLI under service `taskvenv-token`, account `<name>`. Built-in, no install. Brief argv exposure on writes (see below).
   - **Linux** → `secret-tool` (libsecret). Requires `libsecret-tools` (`apt install libsecret-tools` / `dnf install libsecret`) and a Secret Service daemon (GNOME Keyring or KWallet). Writes pipe the secret through stdin — no argv exposure.
   - **Windows** → not implemented; falls back to a clear error. Use WSL (gets the Linux backend) or follow up with an issue. `cmdkey` can't read secrets back, so a real solution needs PowerShell + CredentialManager or a native wincred binding.
-- **Metadata**: `~/.claude-venv/accounts.json` (mode 600). Holds email, org, validation timestamps. The `env.yaml` only carries the account name.
+- **Metadata**: `~/.taskvenv/accounts.json` (mode 600). Holds email, org, validation timestamps. The `env.yaml` only carries the account name.
 - **Runtime delivery**: `run` passes the token to `claude` via an inherited pipe FD (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR=3`), not an env var — so the token does **not** appear in `/proc/<pid>/environ`, `ps auxe`, or hook environments for the lifetime of the session.
 - **Known exposure (macOS only, small)**: `security add-generic-password -w <token>` briefly passes the token as an argv during `account add`. The window is milliseconds, but a same-user concurrent `ps -ef` could catch it. Closing this requires a native Security.framework binding; not done yet. Linux is unaffected (libsecret reads from stdin).
 

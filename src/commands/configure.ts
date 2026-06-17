@@ -304,7 +304,7 @@ async function pickAccount(
   if (entries.length === 0) {
     writeOut(
       c.dim(
-        "  no accounts registered — using global claude.ai session. Add one with: claude-venv account add <name>",
+        "  no accounts registered — using global claude.ai session. Add one with: taskvenv account add <name>",
       ),
     );
     return undefined;

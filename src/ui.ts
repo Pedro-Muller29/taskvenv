@@ -37,6 +37,12 @@ export function writeErr(message: string): void {
   process.stderr.write(`${label} ${message}\n`);
 }
 
+/** A neutral informational line on stderr (not an error or warning). */
+export function writeInfo(message: string): void {
+  const arrow = stderrColor ? pc.cyan("→") : "→";
+  process.stderr.write(`${arrow} ${message}\n`);
+}
+
 export function writeWarn(message: string): void {
   const label = stderrColor ? pc.yellow(pc.bold("warn")) : "warn";
   process.stderr.write(`${label}  ${message}\n`);

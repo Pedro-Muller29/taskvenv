@@ -1,10 +1,10 @@
 {
-  "name": "claude-venv",
+  "name": "taskvenv",
   "version": "0.1.0",
-  "description": "Composable, scoped task-mode environments for Claude Code (CLI + VS Code + JetBrains)",
+  "description": "taskvenv — virtualenvs for your coding agent. Scoped, task-mode Claude Code environments.",
   "type": "module",
   "bin": {
-    "claude-venv": "dist/cli.js"
+    "taskvenv": "dist/cli.js"
   },
   "files": [
     "dist"
@@ -16,7 +16,10 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
     "start": "node dist/cli.js",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "dependencies": {
     "@clack/prompts": "^1.4.0",
@@ -25,7 +28,11 @@
     "yaml": "^2.6.0"
   },
   "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.2.8",
+    "@fontsource/bricolage-grotesque": "^5.2.10",
+    "@fontsource/ibm-plex-mono": "^5.2.7",
     "@types/node": "^20.14.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitepress": "^1.6.4"
   }
 }

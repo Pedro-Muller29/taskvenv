@@ -23,7 +23,7 @@ export function showCommand(nameArg?: string): void {
   const path = envManifest(name);
   if (!existsSync(path)) {
     throw new Error(
-      `Env "${name}" not found. Create it with: claude-venv init ${name}`,
+      `Env "${name}" not found. Create it with: taskvenv init ${name}`,
     );
   }
 
@@ -48,7 +48,7 @@ export function showCommand(nameArg?: string): void {
   if (broken > 0) {
     writeOut("");
     writeErr(
-      `${broken} unresolved reference(s). ${c.cyan(`claude-venv run ${name}`)} will abort.`,
+      `${broken} unresolved reference(s). ${c.cyan(`taskvenv run ${name}`)} will abort.`,
     );
     process.exit(1);
   }
@@ -156,7 +156,7 @@ function printAuth(manifest: Manifest): void {
     writeOut(`  ${c.dim("org:    ")} ${meta.orgName} ${c.dim(`(${meta.subscriptionType})`)}`);
     writeOut(`  ${c.dim("last validated:")} ${meta.lastValidatedAt}`);
   } else {
-    writeOut(`  ${c.yellow("⚠ account not in registry — run: claude-venv account add " + manifest.auth.account)}`);
+    writeOut(`  ${c.yellow("⚠ account not in registry — run: taskvenv account add " + manifest.auth.account)}`);
   }
   const hasToken = hasKeychainEntry(manifest.auth.account);
   writeOut(`  ${c.dim("keychain token:")} ${hasToken ? c.green("present") : c.red("missing")}`);

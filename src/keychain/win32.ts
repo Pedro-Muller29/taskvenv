@@ -6,7 +6,7 @@ import { type Keychain, KeychainError } from "./types.js";
 // Windows don't hit cryptic failures.
 function notSupported(): never {
   throw new KeychainError(
-    "Windows is not yet supported for claude-venv accounts. " +
+    "Windows is not yet supported for taskvenv accounts. " +
       "Use WSL (which gives you the Linux libsecret backend) or open an issue " +
       "asking for native Windows Credential Manager support.",
   );
