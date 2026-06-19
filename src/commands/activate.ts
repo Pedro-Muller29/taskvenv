@@ -16,6 +16,52 @@ interface ShellInvocation {
   cleanup: () => void;
 }
 
+export interface SpawnPlan {
+  bin: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  cleanup: () => void;
+}
+
+export interface SpawnPlanOptions {
+  /** Login shell to compose the prompt for; defaults to $SHELL then /bin/sh. */
+  shell?: string;
+  /** Long-lived account token to inject as CLAUDE_CODE_OAUTH_TOKEN. */
+  token?: string;
+  /** Directory the subshell starts in; defaults to the caller's cwd. */
+  cwd?: string;
+  /** Base environment to extend; defaults to the current process env. */
+  baseEnv?: NodeJS.ProcessEnv;
+}
+
+/**
+ * Compose the subshell spawn parameters for an activated env. Pure except for
+ * the temp rc file written by composeShellInvocation (cleared via cleanup()).
+ *
+ * The subshell must start in the caller's cwd (the user's project), NOT in the
+ * env's internal storage dir — activating an env changes the environment, not
+ * your location. See the regression test in tests/unit/activate.test.ts.
+ */
+export function buildSpawnPlan(name: string, opts: SpawnPlanOptions = {}): SpawnPlan {
+  const baseEnv = opts.baseEnv ?? process.env;
+  const shell = opts.shell ?? baseEnv.SHELL ?? "/bin/sh";
+  const { bin, args, extraEnv, cleanup } = composeShellInvocation(shell, name);
+
+  const env: NodeJS.ProcessEnv = {
+    ...baseEnv,
+    TASKVENV: name,
+    CLAUDE_CONFIG_DIR: envOverlayDir(name),
+    PATH: `${envBinDir(name)}:${baseEnv.PATH ?? ""}`,
+    VIRTUAL_ENV: envDir(name),
+    ...extraEnv,
+  };
+  if (opts.token) env.CLAUDE_CODE_OAUTH_TOKEN = opts.token;
+  delete env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR;
+
+  return { bin, args, env, cwd: opts.cwd ?? process.cwd(), cleanup };
+}
+
 function composeShellInvocation(shell: string, name: string): ShellInvocation {
   const noop = (): void => {};
   switch (basename(shell)) {
@@ -104,24 +150,12 @@ export async function activateCommand(name: string): Promise<number> {
     }
   }
 
-  const shell = process.env.SHELL ?? "/bin/sh";
-  const { bin, args, extraEnv, cleanup } = composeShellInvocation(shell, name);
-
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    TASKVENV: name,
-    CLAUDE_CONFIG_DIR: envOverlayDir(name),
-    PATH: `${envBinDir(name)}:${process.env.PATH ?? ""}`,
-    VIRTUAL_ENV: envDir(name),
-    ...extraEnv,
-  };
-  if (token) env.CLAUDE_CODE_OAUTH_TOKEN = token;
-  delete env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR;
+  const { bin, args, env, cwd, cleanup } = buildSpawnPlan(name, { token });
 
   try {
     return await new Promise<number>((resolve) => {
       const child = spawn(bin, args, {
-        cwd: envDir(name),
+        cwd,
         env,
         stdio: "inherit",
       });
