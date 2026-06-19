@@ -1,25 +1,22 @@
 # CLI reference
 
-```
-taskvenv init <name>                Create env interactively via wizard
-                                      --bare     skip the wizard, write a commented template
-taskvenv edit [<name>]              Reopen the wizard to modify an existing env
-taskvenv list                       List all envs
-taskvenv activate <name>            Spawn a subshell with the env active
-taskvenv show [<name>]              Print manifest and resolved skills/plugins/mcps
-taskvenv run [<name>] [-- ...args]  Build the overlay and exec claude (the activate shim)
-                                      --dry-run  print resolved command without exec
-taskvenv install [<name>] -- <cmd>  Run an installer, harvest its skills into the env
-taskvenv skill add [<name>] <id>    Add a skill to the env's local store
-taskvenv skill remove [<name>] <id> Remove a local skill from the env
-taskvenv skill list [<name>]        List the env's local skills
-taskvenv delete [<name>]            Remove env directory entirely
-                                      -y, --yes  skip confirmation prompt
-taskvenv account add <name>         Register a Claude Max account (paste a setup-token)
-taskvenv account list               List registered accounts
-taskvenv account remove <name>      Remove an account (keychain + registry)
-taskvenv account refresh <name>     Re-validate the stored token
-```
+| Command | What it does |
+| --- | --- |
+| `taskvenv init <name>` | Create env interactively via wizard. `--bare` skips the wizard and writes a commented template. |
+| `taskvenv edit [<name>]` | Reopen the wizard to modify an existing env |
+| `taskvenv list` | List all envs |
+| `taskvenv activate <name>` | Spawn a subshell with the env active |
+| `taskvenv show [<name>]` | Print manifest and resolved skills / plugins / mcps |
+| `taskvenv run [<name>] [-- ...args]` | Build the overlay and exec `claude` (the activate shim). `--dry-run` prints the resolved command without exec. |
+| `taskvenv install [<name>] -- <cmd>` | Run an installer, harvest its skills into the env |
+| `taskvenv skill add [<name>] <id>` | Add a skill to the env's local store |
+| `taskvenv skill remove [<name>] <id>` | Remove a local skill from the env |
+| `taskvenv skill list [<name>]` | List the env's local skills |
+| `taskvenv delete [<name>]` | Remove env directory entirely. `-y` / `--yes` skips the confirmation prompt. |
+| `taskvenv account add <name>` | Register a Claude Max account (paste a setup-token) |
+| `taskvenv account list` | List registered accounts |
+| `taskvenv account remove <name>` | Remove an account (keychain + registry) |
+| `taskvenv account refresh <name>` | Re-validate the stored token |
 
 ::: tip The optional `<env>` argument
 The `<name>` / `<env>` argument is **optional** for every subcommand run from

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { withBase } from "vitepress";
+
 const features = [
   {
     n: "01",
@@ -67,8 +69,8 @@ const features = [
           <span class="caret" />
         </div>
         <div class="cta reveal" style="--d: 300ms">
-          <a class="btn brand" href="/guide/">Get started</a>
-          <a class="btn ghost" href="/concepts/why">Why taskvenv</a>
+          <a class="btn brand" :href="withBase('/guide/')">Get started</a>
+          <a class="btn ghost" :href="withBase('/concepts/why')">Why taskvenv</a>
           <a class="btn bare" href="https://github.com/pedromezacasamuller/taskvenv">GitHub ↗</a>
         </div>
       </div>
@@ -92,7 +94,7 @@ taskvenv <span class="c-acc">activate</span> dev  <span class="c-dim"># drop int
       <h2 class="caps-head">What you get</h2>
       <ul class="caps-grid">
         <li v-for="f in features" :key="f.n">
-          <a :href="f.link">
+          <a :href="withBase(f.link)">
             <span class="n">{{ f.n }}</span>
             <span class="lbl">{{ f.label }}</span>
             <h3>{{ f.title }}</h3>
@@ -110,7 +112,7 @@ taskvenv <span class="c-acc">activate</span> dev  <span class="c-dim"># drop int
         An env is a <em>filter</em> over your global registry —<br />
         not a snapshot of who you are.
       </blockquote>
-      <a class="q-link" href="/concepts/why">The reframe →</a>
+      <a class="q-link" :href="withBase('/concepts/why')">The reframe →</a>
     </section>
 
     <!-- ── Final CTA ────────────────────────────────────────── -->
@@ -119,7 +121,7 @@ taskvenv <span class="c-acc">activate</span> dev  <span class="c-dim"># drop int
         <p class="end-kick">macOS · Linux · Node ≥ 20</p>
         <h2>Scope your next task.</h2>
       </div>
-      <a class="btn brand big" href="/guide/installation">Install taskvenv →</a>
+      <a class="btn brand big" :href="withBase('/guide/installation')">Install taskvenv →</a>
     </section>
   </div>
 </template>
