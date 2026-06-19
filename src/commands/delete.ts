@@ -1,5 +1,6 @@
 import { existsSync, rmSync } from "node:fs";
 import { confirm, isCancel } from "@clack/prompts";
+import { promptOutput } from "../prompt-theme.js";
 import { envDir, envManifest } from "../paths.js";
 import { c, sym, writeOut } from "../ui.js";
 import { resolveEnvName } from "../env-name.js";
@@ -27,6 +28,7 @@ export async function deleteCommand(
     const answer = await confirm({
       message: `Delete env "${name}" and its overlay at ${dir}?`,
       initialValue: false,
+      output: promptOutput,
     });
     if (isCancel(answer) || !answer) {
       writeOut(c.dim("aborted."));

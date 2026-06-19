@@ -1,4 +1,5 @@
 import { password, spinner, isCancel, cancel } from "@clack/prompts";
+import { promptOutput } from "../prompt-theme.js";
 import {
   AccountError,
   addAccount,
@@ -15,7 +16,7 @@ export async function accountAddCommand(name: string): Promise<void> {
   writeOut(c.bold(`Linking account "${name}"`));
   writeOut("");
   writeOut("  Steps:");
-  writeOut(`    1. In a fresh terminal, run: ${c.cyan("claude setup-token")}`);
+  writeOut(`    1. In a fresh terminal, run: ${c.accent("claude setup-token")}`);
   writeOut("    2. Authorize in the browser with the account you want here.");
   writeOut("    3. Copy the token starting with sk-ant-oat01-…");
   writeOut("");
@@ -23,6 +24,7 @@ export async function accountAddCommand(name: string): Promise<void> {
   const token = await password({
     message: "Paste token (input hidden):",
     mask: "*",
+    output: promptOutput,
     validate(value) {
       if (!value || value.trim().length < 20) return "Token looks too short.";
       if (!value.trim().startsWith("sk-ant-")) return "Expected token to start with sk-ant-…";
@@ -30,11 +32,11 @@ export async function accountAddCommand(name: string): Promise<void> {
     },
   });
   if (isCancel(token)) {
-    cancel("aborted.");
+    cancel("aborted.", { output: promptOutput });
     process.exit(0);
   }
 
-  const loader = spinner();
+  const loader = spinner({ output: promptOutput });
   loader.start("Validating token via claude auth status…");
   let meta;
   try {
@@ -81,7 +83,7 @@ export function accountRemoveCommand(name: string): void {
 }
 
 export async function accountRefreshCommand(name: string): Promise<void> {
-  const loader = spinner();
+  const loader = spinner({ output: promptOutput });
   loader.start(`Refreshing ${name}…`);
   try {
     const meta = await refreshAccount(name);

@@ -121,9 +121,9 @@ class WizardPrompt extends Prompt<WizardResult> {
         const isCursor = i === cursor;
         const isSelected = selected.has(opt.value);
         const isActive = this.isActive(this.stepIdx, opt.value);
-        const box = isSelected ? c.green("◼") : c.dim("◻");
-        const label = isCursor ? c.cyan(opt.label) : opt.label;
-        const badge = isActive ? `  ${c.magenta("●")} ${c.dim("active")}` : "";
+        const box = isSelected ? c.accent("◼") : c.dim("◻");
+        const label = isCursor ? c.accent(opt.label) : opt.label;
+        const badge = isActive ? `  ${c.accent("●")} ${c.dim("active")}` : "";
         const hint = opt.hint ? `  ${c.dim(`(${opt.hint})`)}` : "";
         lines.push(`${BAR}  ${box} ${label}${badge}${hint}`);
         if (isCursor && opt.details && opt.details.length > 0) {
@@ -144,7 +144,7 @@ class WizardPrompt extends Prompt<WizardResult> {
     const parts = this.steps.map((s, i) => {
       const count = this.selections[i]!.size;
       const label = count > 0 ? `${s.key} (${count})` : s.key;
-      if (i === this.stepIdx) return c.cyan(c.bold(`▸ ${label}`));
+      if (i === this.stepIdx) return c.accentBold(`▸ ${label}`);
       return c.dim(`  ${label}`);
     });
     return `${c.dim("◆")}  ${parts.join("  ")}`;

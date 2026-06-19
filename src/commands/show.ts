@@ -48,7 +48,7 @@ export function showCommand(nameArg?: string): void {
   if (broken > 0) {
     writeOut("");
     writeErr(
-      `${broken} unresolved reference(s). ${c.cyan(`taskvenv run ${name}`)} will abort.`,
+      `${broken} unresolved reference(s). ${c.accent(`taskvenv run ${name}`)} will abort.`,
     );
     process.exit(1);
   }
@@ -69,7 +69,7 @@ function printSettings(manifest: Manifest): void {
 }
 
 function flag(value: boolean): string {
-  return value ? c.green("true") : c.yellow("false");
+  return value ? c.accent("true") : c.dim("false");
 }
 
 function printPlugins(plugins: Resolution<ResolvedPlugin>[]): void {
@@ -78,8 +78,8 @@ function printPlugins(plugins: Resolution<ResolvedPlugin>[]): void {
     if (r.ok) {
       const badge =
         r.value.source === "env"
-          ? c.green("env")
-          : c.yellow("global");
+          ? c.accent("env")
+          : c.dim("global");
       writeOut(`  ${sym.ok} ${c.bold(r.id)}  ${badge}  ${sym.arrow} ${r.value.id}`);
       const note =
         r.value.source === "global"
@@ -87,7 +87,7 @@ function printPlugins(plugins: Resolution<ResolvedPlugin>[]): void {
           : "";
       writeOut(`      ${c.dim(r.value.installPath)}${note}`);
     } else {
-      writeOut(`  ${sym.err} ${c.red(r.id)}`);
+      writeOut(`  ${sym.err} ${c.err(r.id)}`);
       writeOut(`      ${c.dim(r.error)}`);
     }
   }
@@ -98,12 +98,12 @@ function printSkills(skills: Resolution<ResolvedSkill>[]): void {
   for (const r of skills) {
     if (r.ok) {
       const badge =
-        r.value.source === "local" ? c.green("local") : c.cyan("global");
+        r.value.source === "local" ? c.accent("local") : c.dim("global");
       writeOut(
         `  ${sym.ok} ${c.bold(r.id)}  ${badge}  ${sym.arrow} ${c.dim(r.value.path)}`,
       );
     } else {
-      writeOut(`  ${sym.err} ${c.red(r.id)}`);
+      writeOut(`  ${sym.err} ${c.err(r.id)}`);
       writeOut(`      ${c.dim(r.error)}`);
     }
   }
@@ -118,7 +118,7 @@ function printMcps(mcps: Resolution<ResolvedMcp>[]): void {
         `  ${sym.ok} ${c.bold(r.id)} ${c.dim(`(${r.value.source})`)} ${sym.arrow} ${summary}`,
       );
     } else {
-      writeOut(`  ${sym.err} ${c.red(r.id)}`);
+      writeOut(`  ${sym.err} ${c.err(r.id)}`);
       writeOut(`      ${c.dim(r.error)}`);
     }
   }
@@ -140,8 +140,8 @@ function printAccountConnectors(
 ): void {
   if (connectors.length === 0) return;
   const verb = inheritBundled
-    ? c.green("included")
-    : c.yellow("stripped via --bare");
+    ? c.accent("included")
+    : c.dim("stripped via --bare");
   writeOut(
     `\n${c.bold("account-mcps")} ${c.dim(`(${connectors.length})`)} ${verb}  ${c.dim("claude.ai OAuth — all-or-nothing via inherit-bundled")}`,
   );
@@ -164,10 +164,10 @@ function printAuth(manifest: Manifest): void {
     writeOut(`  ${c.dim("org:    ")} ${meta.orgName} ${c.dim(`(${meta.subscriptionType})`)}`);
     writeOut(`  ${c.dim("last validated:")} ${meta.lastValidatedAt}`);
   } else {
-    writeOut(`  ${c.yellow("⚠ account not in registry — run: taskvenv account add " + manifest.auth.account)}`);
+    writeOut(`  ${c.accent("⚠ account not in registry — run: taskvenv account add " + manifest.auth.account)}`);
   }
   const hasToken = hasKeychainEntry(manifest.auth.account);
-  writeOut(`  ${c.dim("keychain token:")} ${hasToken ? c.green("present") : c.red("missing")}`);
+  writeOut(`  ${c.dim("keychain token:")} ${hasToken ? c.accent("present") : c.err("missing")}`);
 }
 
 function printSnapshot(snapshot: Record<string, unknown>): void {

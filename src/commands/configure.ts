@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { confirm, select, spinner, text, isCancel, cancel } from "@clack/prompts";
+import { promptOutput } from "../prompt-theme.js";
 import { type AccountMeta, loadAccounts } from "../accounts.js";
 import { CLAUDE_USER_SETTINGS } from "../paths.js";
 import {
@@ -43,6 +44,7 @@ export async function configureInteractive(
     placeholder: "",
     defaultValue: "",
     initialValue: input.description,
+    output: promptOutput,
   });
   abortIfCancelled(description);
 
@@ -64,7 +66,7 @@ export async function configureInteractive(
       hint: m.source === "plugin" ? `via ${m.pluginId}` : "user",
     }));
 
-  const loader = spinner();
+  const loader = spinner({ output: promptOutput });
   loader.start("Probing account-level MCPs (claude mcp list)…");
   const accountConnectors = await listAccountConnectors();
   loader.stop(
@@ -158,7 +160,11 @@ export async function configureInteractive(
     };
 
     printSummary(state, accountConnectors);
-    const ok = await confirm({ message: input.confirmLabel, initialValue: true });
+    const ok = await confirm({
+      message: input.confirmLabel,
+      initialValue: true,
+      output: promptOutput,
+    });
     abortIfCancelled(ok);
     if (ok) return state;
 
@@ -324,6 +330,7 @@ async function pickAccount(
     message: "Tie this venv to which account?",
     options,
     initialValue: current ?? "__none__",
+    output: promptOutput,
   });
   abortIfCancelled(chosen);
   if (chosen === "__none__") return undefined;
@@ -347,10 +354,10 @@ function printAccountConnectorsHint(connectors: AccountConnector[]): void {
   if (connectors.length === 0) return;
   const bar = c.dim("│");
   writeOut("");
-  writeOut(`${c.cyan("◆")}  ${c.bold("Account-level MCPs detected")} ${c.dim("(claude.ai OAuth)")}`);
+  writeOut(`${c.accent("◆")}  ${c.bold("Account-level MCPs detected")} ${c.dim("(claude.ai OAuth)")}`);
   writeOut(bar);
   for (const conn of connectors) {
-    writeOut(`${bar}  ${c.cyan("•")} ${conn.name}${conn.status ? c.dim(`  (${conn.status})`) : ""}`);
+    writeOut(`${bar}  ${c.dim("•")} ${conn.name}${conn.status ? c.dim(`  (${conn.status})`) : ""}`);
   }
   writeOut(bar);
   writeOut(
@@ -372,7 +379,7 @@ function flagsToList(inheritBundled: boolean, inheritSettings: boolean): string[
 function printSummary(state: ManifestInput, accountConnectors: AccountConnector[]): void {
   const bar = c.dim("│");
   writeOut("");
-  writeOut(`${c.cyan("◆")}  ${c.bold("Summary")}  ${c.dim(state.name)}`);
+  writeOut(`${c.accent("◆")}  ${c.bold("Summary")}  ${c.dim(state.name)}`);
   writeOut(bar);
   writeOut(`${bar}  ${c.bold("description")}       ${state.description || c.dim("(empty)")}`);
   writeOut(`${bar}  ${c.bold("auth.account")}      ${authLabel(state.auth)}`);
@@ -392,24 +399,24 @@ function printAccountSection(
   inheritBundled: boolean,
 ): void {
   if (connectors.length === 0) return;
-  const verb = inheritBundled ? c.green("included") : c.yellow("stripped via --bare");
+  const verb = inheritBundled ? c.accent("included") : c.dim("stripped via --bare");
   writeOut(
     `${bar}  ${c.bold("account-mcps")}  ${c.dim(`(${connectors.length})`)}  ${verb}`,
   );
   for (const conn of connectors) {
-    writeOut(`${bar}    ${c.cyan("•")} ${conn.name}`);
+    writeOut(`${bar}    ${c.dim("•")} ${conn.name}`);
   }
 }
 
 function flagText(value: boolean): string {
-  return value ? c.green("yes") : c.dim("no");
+  return value ? c.accent("yes") : c.dim("no");
 }
 
 function authLabel(auth: { account: string } | undefined): string {
   if (!auth) return c.dim("(global session)");
   const meta = loadAccounts()[auth.account] as AccountMeta | undefined;
-  if (!meta) return c.yellow(`${auth.account} (not in registry)`);
-  return `${c.green(auth.account)} ${c.dim(`(${meta.email})`)}`;
+  if (!meta) return c.accent(`${auth.account} (not in registry)`);
+  return `${c.accent(auth.account)} ${c.dim(`(${meta.email})`)}`;
 }
 
 function printSection(bar: string, label: string, items: string[]): void {
@@ -419,7 +426,7 @@ function printSection(bar: string, label: string, items: string[]): void {
   }
   writeOut(`${bar}  ${c.bold(label)}  ${c.dim(`(${items.length})`)}`);
   for (const item of items) {
-    writeOut(`${bar}    ${c.cyan("•")} ${item}`);
+    writeOut(`${bar}    ${c.dim("•")} ${item}`);
   }
 }
 
@@ -434,6 +441,6 @@ function abortIfCancelled(value: unknown): void {
 }
 
 function abort(): never {
-  cancel("aborted.");
+  cancel("aborted.", { output: promptOutput });
   process.exit(0);
 }

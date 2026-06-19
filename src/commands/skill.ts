@@ -125,9 +125,9 @@ export function skillListCommand(envArg?: string): void {
 }
 
 function sourceBadge(source: "local" | "global" | "missing"): string {
-  if (source === "local") return c.green("local");
-  if (source === "global") return c.cyan("global");
-  return c.red("missing");
+  if (source === "local") return c.accent("local");
+  if (source === "global") return c.dim("global");
+  return c.err("missing");
 }
 
 function requireEnv(envName: string): string {

@@ -13,7 +13,7 @@ interface EnvSummary {
 export function listCommand(): void {
   if (!existsSync(VENV_ENVS_DIR)) {
     writeOut(
-      `${c.dim("no envs yet.")} create one with: ${c.cyan("taskvenv init <name>")}`,
+      `${c.dim("no envs yet.")} create one with: ${c.accent("taskvenv init <name>")}`,
     );
     return;
   }
@@ -21,7 +21,7 @@ export function listCommand(): void {
   const envs = enumerateEnvs();
   if (envs.length === 0) {
     writeOut(
-      `${c.dim("no envs under ~/.taskvenv/envs/.")} create one with: ${c.cyan("taskvenv init <name>")}`,
+      `${c.dim("no envs under ~/.taskvenv/envs/.")} create one with: ${c.accent("taskvenv init <name>")}`,
     );
     return;
   }
@@ -29,9 +29,9 @@ export function listCommand(): void {
   const nameWidth = Math.max(...envs.map((e) => e.name.length), 4);
   for (const env of envs) {
     const tag = env.error ? sym.err : sym.ok;
-    const name = env.error ? c.red(env.name) : c.bold(env.name);
+    const name = env.error ? c.err(env.name) : c.bold(env.name);
     const detail = env.error
-      ? c.red(`broken: ${env.error}`)
+      ? c.err(`broken: ${env.error}`)
       : c.dim(env.description || "—");
     writeOut(`${tag} ${name.padEnd(nameWidth + paddingFudge(name))}  ${detail}`);
   }

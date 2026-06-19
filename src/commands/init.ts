@@ -45,6 +45,6 @@ export async function initCommand(name: string, options: InitOptions): Promise<v
 
   writeOut(`${sym.ok} Created env ${c.bold(name)} ${c.dim(`(${manifestPath})`)}`);
   writeOut(
-    `  ${c.dim("edit the manifest, then run:")} ${c.cyan(`taskvenv run ${name}`)}`,
+    `  ${c.dim("edit the manifest, then run:")} ${c.accent(`taskvenv run ${name}`)}`,
   );
 }

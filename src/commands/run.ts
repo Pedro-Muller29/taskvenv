@@ -78,7 +78,7 @@ export async function runCommand(
   }
 
   if (options.dryRun) {
-    writeOut(`${c.bold("would exec:")} ${c.cyan(`claude ${args.join(" ")}`)}`);
+    writeOut(`${c.bold("would exec:")} ${c.accent(`claude ${args.join(" ")}`)}`);
     writeOut(`  ${c.dim("CLAUDE_CONFIG_DIR=")}${env.CLAUDE_CONFIG_DIR}`);
     if (manifest.auth) {
       const meta = loadAccounts()[manifest.auth.account];
@@ -92,8 +92,8 @@ export async function runCommand(
     const connectors = listAccountConnectorsSync();
     if (connectors.length > 0) {
       const verb = manifest.inheritBundled
-        ? c.green("included")
-        : c.yellow("stripped (--bare)");
+        ? c.accent("included")
+        : c.dim("stripped (--bare)");
       const names = connectors.map((conn) => conn.name).join(", ");
       writeOut(`  ${c.dim("acct-mcps:")} ${verb} ${c.dim(`— ${names}`)}`);
     }

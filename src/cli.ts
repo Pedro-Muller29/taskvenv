@@ -20,6 +20,7 @@ import {
   skillRemoveCommand,
 } from "./commands/skill.js";
 import { migrateVenvHome } from "./migrate.js";
+import { banner } from "./brand.js";
 import { writeErr } from "./ui.js";
 
 // Move an existing install from the pre-rename data home before any command
@@ -31,7 +32,8 @@ const program = new Command();
 program
   .name("taskvenv")
   .description("Composable, scoped task-mode environments for Claude Code")
-  .version("0.1.0");
+  .version("0.1.0")
+  .addHelpText("beforeAll", () => banner());
 
 program
   .command("init")
